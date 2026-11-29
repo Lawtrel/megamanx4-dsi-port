@@ -38,3 +38,10 @@ void x4_audio_read_stereo(int16_t* output,size_t frames){
  }
  x4_sfx_mix_stereo(output,frames);music_finish_read();
 }
+
+void x4_audio_read_muted_stereo(int16_t* output,size_t frames){
+ x4_music_read(&music,output,frames);
+ x4_sfx_advance_stereo(frames);
+ music_finish_read();
+ memset(output,0,frames*2*sizeof *output);
+}
