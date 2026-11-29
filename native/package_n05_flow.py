@@ -110,7 +110,7 @@ if N06:
  for p in (FLOW/'host').glob('menu*.png'):shutil.copyfile(p,DIST/('diagnostico_'+p.name))
  for pattern in ('train_[01]_*.png','train_car_broken_[01].png','armor*.png','title_[01]_*.png','continue*.png'):
   for p in (FLOW/'host').glob(pattern):shutil.copyfile(p,DIST/('diagnostico_'+p.name))
-manifest={'version':'Beta 9' if N06 else 'N05 FLOW integration 2','not_complete_game':True,'physical_dsi_tested':False,
+manifest={'version':'Beta 10' if N06 else 'N05 FLOW integration 2','not_complete_game':True,'physical_dsi_tested':False,
  'binary':binary.name,'sha256':sha(binary),'build_id':build_id,'size':len(data),'unit_code':2,'bios_or_cpu_emulator_linked':False,
  'upstream':'https://github.com/sozud/mmx4','upstream_revision':'4e16dfc7c06597fd5719dd112654d8cf85d343c2',
  'host_stage_entry_cases':48,'host_system_cases':len(json.loads((FLOW/'host'/reports[1][1]).read_text())['cases']),

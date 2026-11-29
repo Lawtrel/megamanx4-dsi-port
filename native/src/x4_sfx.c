@@ -6,7 +6,7 @@
 #include <stdlib.h>
 typedef struct {uint32_t command,offset,samples,loop;} Entry;
 typedef struct {char path[1100];unsigned count,resource;long data;Entry entries[256];} Bank;
-enum {CACHE_SLOTS=64,CACHE_LIMIT=4*1024*1024};
+enum {CACHE_SLOTS=64,CACHE_LIMIT=4*1024*1024,MIX_SAMPLES=256};
 typedef struct {void* allocation;int16_t* pcm;size_t bytes,samples,loop_start;unsigned bank,index,loop,age,pins;} Cached;
 typedef struct {FILE* file;unsigned bank,index,mask,priority,loop;long start;uint32_t position,samples,loop_start;Cached* cached;unsigned gain,pan;} Voice;
 static Bank banks[6];static Voice voices[8];static char root[1024];static unsigned errors,character;
@@ -189,36 +189,59 @@ int x4_sfx_finished(unsigned bank,unsigned index){
  if(bank>=6||index>=banks[bank].count)return 1;
  unsigned mask=mask_of(&banks[bank].entries[index]);for(unsigned i=0;i<8;++i)if(active(&voices[i])&&(voices[i].mask&mask))return 0;return 1;
 }
-static void mix(int16_t* out,size_t frames,unsigned channels){
+static inline size_t read_stream(Voice* v,int16_t* pcm,size_t count){
+ const uint32_t position=v->position;
+ const size_t remaining=v->samples-position;
+ const size_t wanted=count<remaining?count:remaining;
+ const size_t got=fread(pcm,2,wanted,v->file);
+ if(got!=wanted){++errors;stop(v);return got;}
+ if(got<remaining){v->position+=got;return got;}
+ if(!v->loop){stop(v);return got;}
+
+ /* A complete period is already in this mixer block. Reuse it until
+  * the block is full and leave the file at the resulting loop phase. */
+ const int repeat=got&&position==v->loop_start&&got<count;
+ uint32_t next=v->loop_start;
+ if(repeat)next+=count%got;
+ if(fseek(v->file,v->start+(long)next*2,SEEK_SET)){++errors;stop(v);return got;}
+ v->position=next;
+ if(!repeat)return got;
+ for(size_t filled=got;filled<count;){
+  size_t copy=count-filled;
+  if(copy>filled)copy=filled;
+  memcpy(pcm+filled,pcm,copy*sizeof *pcm);
+  filled+=copy;
+ }
+ return count;
+}
+static int has_streams(void){
  int streaming=0;for(unsigned i=0;i<8;++i)streaming|=voices[i].file!=NULL;
- if(!streaming)return;
- int16_t temporary[256];int32_t accum[256];
- size_t block=256/channels;
+ return streaming;
+}
+static void mix(int16_t* out,size_t frames,unsigned channels){
+ if(!has_streams())return;
+ int16_t temporary[MIX_SAMPLES];int32_t accum[MIX_SAMPLES];
+ size_t block=MIX_SAMPLES/channels;
  for(size_t base=0;base<frames;base+=block){
   size_t count=frames-base;if(count>block)count=block;
   int16_t* output=out+base*channels;
   for(size_t j=0;j<count*channels;++j)accum[j]=output[j];
   for(unsigned i=0;i<8;++i){Voice* v=&voices[i];size_t done=0;
-   while(v->file&&done<count){size_t n=count-done;if(n>v->samples-v->position)n=v->samples-v->position;
-    size_t got=fread(temporary,2,n,v->file);
+   const unsigned gain=v->gain,pan=v->pan;
+   while(v->file&&done<count){
+    size_t got=read_stream(v,temporary,count-done);
     if(channels==2){
-     int32_t left=(int32_t)((128-v->pan)*v->gain),right=(int32_t)(v->pan*v->gain);
+     int32_t left=(int32_t)((128-pan)*gain),right=(int32_t)(pan*gain);
      for(size_t j=0;j<got;++j){
       accum[2*(done+j)]+=(temporary[j]*left)/16384;
       accum[2*(done+j)+1]+=(temporary[j]*right)/16384;
      }
-    }else if(v->gain==128){
+    }else if(gain==128){
      for(size_t j=0;j<got;++j)accum[done+j]+=temporary[j];
     }else{
-     for(size_t j=0;j<got;++j)accum[done+j]+=((int32_t)temporary[j]*(int32_t)v->gain)/128;
+     for(size_t j=0;j<got;++j)accum[done+j]+=((int32_t)temporary[j]*(int32_t)gain)/128;
     }
-    done+=got;v->position+=got;
-    if(got!=n){++errors;stop(v);break;}
-    if(v->position==v->samples){
-     if(!v->loop)stop(v);
-     else if(fseek(v->file,v->start+(long)v->loop_start*2,SEEK_SET)){++errors;stop(v);}
-     else v->position=v->loop_start;
-    }
+    done+=got;
    }
   }
   for(size_t j=0;j<count*channels;++j){int32_t s=accum[j];output[j]=s>32767?32767:s< -32768?-32768:s;}
@@ -227,3 +250,16 @@ static void mix(int16_t* out,size_t frames,unsigned channels){
 
 void x4_sfx_mix(int16_t* out,size_t frames){mix(out,frames,1);}
 void x4_sfx_mix_stereo(int16_t* interleaved,size_t frames){mix(interleaved,frames,2);}
+void x4_sfx_advance_stereo(size_t frames){
+ if(!has_streams())return;
+ const size_t block=MIX_SAMPLES/2;
+ int16_t temporary[MIX_SAMPLES/2];
+ for(size_t base=0;base<frames;base+=block){
+  size_t count=frames-base;if(count>block)count=block;
+  for(unsigned i=0;i<8;++i){
+   Voice* v=&voices[i];
+   size_t done=0;
+   while(v->file&&done<count)done+=read_stream(v,temporary,count-done);
+  }
+ }
+}

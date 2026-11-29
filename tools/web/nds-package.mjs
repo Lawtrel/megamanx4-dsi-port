@@ -2,7 +2,7 @@
 import {headerSize, validateNdsHeader, validateNitroFs} from "./nds-header.mjs";
 
 export const outputName = "mmx4_ds_beta.nds";
-const title = "Megaman X4 Ds;Native ARM9 engine;Beta 9";
+const title = "Megaman X4 Ds;Native ARM9 engine;Beta 10";
 
 export async function validateIcon(icon) {
   const header = new DataView(await icon.slice(0, 54).arrayBuffer());

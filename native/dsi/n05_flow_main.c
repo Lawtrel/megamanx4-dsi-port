@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/iosupport.h>
+#include <unistd.h>
 #include "x4_flow.h"
 #include "x4_audio.h"
 #include "x4_save.h"
@@ -25,8 +26,8 @@ _Static_assert(KEY_A==X4_NDS_A&&KEY_B==X4_NDS_B&&KEY_SELECT==X4_NDS_SELECT&&KEY_
 #ifdef X4_N06_GPU
 void x4_gpu_init(void);void x4_gpu_prepare(void);void x4_gpu_present(void);unsigned x4_gpu_words(void);
 unsigned x4_gpu_upload_batches(void);unsigned x4_gpu_upload_tiles(void);
-#define VERSION "BETA 9"
-#define LOG_PREFIX "native_n09"
+#define VERSION "BETA 10"
+#define LOG_PREFIX "native_n10"
 #else
 #define VERSION "N05"
 #define LOG_PREFIX "native_n05_flow"
@@ -39,6 +40,38 @@ static uint16_t* const pixels=NULL;
 #else
 static uint16_t pixels[256*192] __attribute__((aligned(32)));
 #endif
+
+static inline unsigned ticks_to_usec(uint64_t ticks){
+#if TICK_FREQ > 500000 && TICK_FREQ < 1000000
+ /* floor(ticks * 1000000 / TICK_FREQ) equals twice the ticks minus
+  * the ceiling of the small correction. Reducing the fraction by five
+  * when possible keeps ordinary frame intervals in 32-bit arithmetic. */
+ const uint32_t factor=TICK_FREQ%5u==0?5u:1u;
+ const uint32_t denominator=TICK_FREQ/factor;
+ const uint32_t deficit=2u*denominator-1000000u/factor;
+ if(ticks<=(UINT32_MAX-(denominator-1u))/deficit){
+  const uint32_t elapsed=(uint32_t)ticks;
+  return 2u*elapsed-(elapsed*deficit+denominator-1u)/denominator;
+ }
+#endif
+ return (unsigned)(ticks*1000000/TICK_FREQ);
+}
+
+static inline unsigned frame_histogram_bin(uint64_t ticks){
+ /* Integer milliseconds match ticks_to_usec(ticks)/1000. Saturation at
+  * 100 ms bounds the multiplication before truncating to 32 bits. */
+ if(ticks>=(TICK_FREQ+9u)/10u)return 100;
+ return (uint32_t)ticks*1000u/TICK_FREQ;
+}
+
+#ifdef X4_N06_GPU
+static inline unsigned simulation_steps(uint64_t elapsed){
+ const uint32_t period=ticksFromHz(60);
+ if(elapsed<=UINT32_MAX)return (uint32_t)elapsed/period;
+ return (unsigned)(elapsed/period);
+}
+#endif
+
 static volatile unsigned vblanks;
 static unsigned character,stage,area,muted,audio_open,campaign=1,show_selector;
 static unsigned lower_graphical,lower_valid;
@@ -109,9 +142,15 @@ static char log_buffer[8192];
 enum {PROFILE_LOG_SYNC_INTERVAL=5};
 static volatile unsigned diagnostic_phase;
 static X4FlowState diagnostic_state;
+static bool log_descriptor_sync=true;
 static void commit_log(void){
- /* fclose commits the directory entry and survives a hardware reset. */
  if(log_file){
+  /* libfat uses the same data and directory sync for fsync and fclose. */
+  if(log_descriptor_sync){
+   if(fflush(log_file)==0&&fsync(fileno(log_file))==0)return;
+   log_descriptor_sync=false;
+  }
+  /* Retain the close-and-reopen path if descriptor sync fails. */
   fclose(log_file);
   log_file=fopen(log_path,"a");
   if(log_file)setvbuf(log_file,log_buffer,_IOFBF,sizeof log_buffer);
@@ -129,8 +168,9 @@ static void crash_handler(ExcptContext* ctx,unsigned flags){
 static const char* save_root;
 static void on_vblank(void){++vblanks;}
 static mm_word audio_callback(mm_word frames,mm_addr dest,mm_stream_formats format){
- (void)format;x4_audio_read_stereo(dest,frames);
- if(muted)memset(dest,0,(size_t)frames*2*sizeof(int16_t));
+ (void)format;
+ if(muted)x4_audio_read_muted_stereo(dest,frames);
+ else x4_audio_read_stereo(dest,frames);
  return frames;
 }
 static void audio_stop(void){if(audio_open){mmStreamClose();audio_open=0;}x4_audio_close();}
@@ -243,8 +283,8 @@ int main(int argc,char** argv){
   uint64_t simulation_clock=tickGetCount();unsigned last_simulation=0,dropped_ticks=0;
   /* Present-to-present intervals include last interval's screen/log work.
    * Phase averages alone hid the stalls produced by diagnostics and FAT. */
-  uint64_t previous_present=0,frame_sum=0;
-  unsigned previous_field=0,frame_samples=0,frame_max_us=0,work_max_us=0,late_frames=0;
+  uint64_t previous_present=0,frame_sum=0,frame_max_ticks=0,work_max_ticks=0;
+  unsigned previous_field=0,frame_samples=0,late_frames=0;
   unsigned frame_histogram[101]={0},diagnostic_us=0;
   unsigned log_samples=0,log_sync_us=0,logged_invalid_sequences=0;
   int previous_log_stage=-1,previous_log_area=-1;
@@ -286,7 +326,7 @@ int main(int argc,char** argv){
 #ifdef X4_N06_GPU
    /* Keep the original 60 Hz rules when drawing takes two display fields.
     * Bound catch-up after loads so a slow frame cannot create an endless lag. */
-   uint64_t now=t0,period=ticksFromHz(60);unsigned steps=(now-simulation_clock)/period;
+   uint64_t now=t0,period=ticksFromHz(60);unsigned steps=simulation_steps(now-simulation_clock);
    if(!steps){steps=1;simulation_clock=now-period;}
    if(steps>4){dropped_ticks+=steps-4;steps=4;simulation_clock=now-steps*period;}
    for(unsigned step=0;step<steps;++step){
@@ -311,12 +351,12 @@ int main(int argc,char** argv){
 #endif
    uint64_t presented=tickGetCount();unsigned field=vblanks;
    present_ticks+=presented-t0;++frames;
-   unsigned work_us=(presented-frame_start-frame_wait)*1000000/TICK_FREQ;
-   if(work_us>work_max_us)work_max_us=work_us;
+   uint64_t work_ticks=presented-frame_start-frame_wait;
+   if(work_ticks>work_max_ticks)work_max_ticks=work_ticks;
    if(previous_present){
-    uint64_t span=presented-previous_present;unsigned us=span*1000000/TICK_FREQ;
-    frame_sum+=span;++frame_samples;if(us>frame_max_us)frame_max_us=us;
-    ++frame_histogram[us/1000<100?us/1000:100];
+    uint64_t span=presented-previous_present;
+    frame_sum+=span;++frame_samples;if(span>frame_max_ticks)frame_max_ticks=span;
+    ++frame_histogram[frame_histogram_bin(span)];
     if(field-previous_field>2)++late_frames;
    }
    previous_present=presented;previous_field=field;
@@ -330,6 +370,7 @@ int main(int argc,char** argv){
     unsigned prepare_us=prepare_ticks*1000000/TICK_FREQ/frames;
     X4VideoStats v=x4_video_stats();X4SfxStats fx=x4_sfx_stats();frames=0;logic_ticks=draw_ticks=audio_ticks=present_ticks=wait_ticks=prepare_ticks=0;
     unsigned simulation_hz=(s.frames-last_simulation)*60/elapsed;last_simulation=s.frames;
+    unsigned frame_max_us=ticks_to_usec(frame_max_ticks),work_max_us=ticks_to_usec(work_max_ticks);
     unsigned percentile=0,cumulative=0;
     for(unsigned i=0;i<101;++i){cumulative+=frame_histogram[i];if(cumulative*100>=frame_samples*95){percentile=i==100?frame_max_us:(i+1)*1000;break;}}
     /* Static controls stay on screen; redraw only changing diagnostic rows. */
@@ -380,7 +421,7 @@ int main(int argc,char** argv){
     }
     lower_updates=lower_skips=lower_tiles=lower_total_us=lower_max_us=0;
     diagnostic_us=(tickGetCount()-diagnostic_start)*1000000/TICK_FREQ;
-    frame_sum=0;frame_samples=frame_max_us=work_max_us=late_frames=0;
+    frame_sum=frame_max_ticks=work_max_ticks=0;frame_samples=late_frames=0;
     memset(frame_histogram,0,sizeof frame_histogram);
    }
   }

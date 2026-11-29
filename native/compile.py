@@ -15,7 +15,7 @@ logpath=LOGS/(datetime.datetime.now().strftime('compile_%Y%m%d_%H%M%S_%f')+'.log
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--n09','--n0815','--n0814','--n0813','--n0812','--n0811','--n0810','--n089','--n088','--n087','--n086','--n085','--n084','--n083','--n082','--n081','--n08','--n07','--n06',action='store_true',help='Compile the current beta 9 native target')
+    parser.add_argument('--n10','--n09','--n0815','--n0814','--n0813','--n0812','--n0811','--n0810','--n089','--n088','--n087','--n086','--n085','--n084','--n083','--n082','--n081','--n08','--n07','--n06',action='store_true',help='Compile the current beta 10 native target')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--engine-only', action='store_true', help='Link only the ARM executable, without a game dump')
     mode.add_argument('--icon-bmp', type=Path, help='Use your 32×32 BMP for the console banner')
@@ -48,7 +48,7 @@ def main():
                 for line in process.stdout:
                     print(line,end='',flush=True);log.write(line);log.flush()
                 if process.wait():raise RuntimeError('Etapa interrompida: '+script)
-        say('Megaman X4 Ds · beta 9')
+        say('Megaman X4 Ds · beta 10')
         say('Log: '+str(logpath))
         run('native/build_gamecore.py')
         if args.engine_only:

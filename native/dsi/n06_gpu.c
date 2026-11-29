@@ -12,7 +12,7 @@ static unsigned used,last_words;
 /* The CPU owns the list until prepare finishes. Assemble opcode bytes in
  * a local word and commit once per four commands, rather than repeatedly
  * reading/modifying the list in RAM. Parameter order and list size stay exact. */
-typedef struct {uint32_t* next;uint32_t* op;unsigned lane,word;} FifoWriter;
+typedef struct {uint32_t* next;uint32_t* op;unsigned shift,word;} FifoWriter;
 static uint16_t upload_slots[X4_VIDEO_TILES],palette_slots[X4_VIDEO_GPU_PALETTES];
 static unsigned prepared,prepared_clear,prepared_uploads,prepared_palettes;
 static X4GpuTransferStats transfer_stats;
@@ -38,16 +38,31 @@ static unsigned upload_batches,uploaded_tiles;
 unsigned x4_gpu_upload_batches(void){return upload_batches;}
 unsigned x4_gpu_upload_tiles(void){return uploaded_tiles;}
 static inline __attribute__((always_inline)) void emit(FifoWriter* out,unsigned opcode,uint32_t a,uint32_t b,unsigned parameters){
- if(out->lane==4){if(out->op)*out->op=out->word;out->op=out->next++;out->word=0;out->lane=0;}
- out->word|=opcode<<(out->lane++*8);
+ if(out->shift==32){if(out->op)*out->op=out->word;out->op=out->next++;out->word=0;out->shift=0;}
+ out->word|=opcode<<out->shift;
+ out->shift+=8;
  if(parameters)*out->next++=a;
  if(parameters==2)*out->next++=b;
 }
 static inline __attribute__((always_inline)) void emit_vertex(
  FifoWriter* out,unsigned uv,int x,int y,unsigned depth,int first){
- emit(out,FIFO_TEX_COORD,uv,0,1);
- emit(out,first?FIFO_VERTEX16:FIFO_VERTEX_XY,
-      (uint16_t)x|((uint32_t)(uint16_t)y<<16),depth,first?2:1);
+ const unsigned opcode=first?FIFO_VERTEX16:FIFO_VERTEX_XY;
+ unsigned shift=out->shift;
+ /* FIFO_BEGIN has already reserved a word for this primitive. */
+ if(shift==32){*out->op=out->word;out->op=out->next++;out->word=0;shift=0;}
+ *out->next++=uv;
+ if(shift==24){
+  /* The last byte of the old word belongs to UV. The vertex starts the next. */
+  *out->op=out->word|((uint32_t)FIFO_TEX_COORD<<24);
+  out->op=out->next++;
+  out->word=opcode;
+  out->shift=8;
+ }else{
+  out->word|=(FIFO_TEX_COORD|(opcode<<8))<<shift;
+  out->shift=shift+16;
+ }
+ *out->next++=(uint16_t)x|((uint32_t)(uint16_t)y<<16);
+ if(first)*out->next++=depth;
 }
 unsigned x4_gpu_words(void){return last_words;}
 /* Stable descending ordering-table order, using a bounded radix sort. */
@@ -87,7 +102,7 @@ void x4_gpu_prepare(void){
  unsigned tile_color=gain==255?32767:RGB15(fade[31],fade[31],fade[31]);
  unsigned count;const X4VideoCommand* commands=x4_video_commands(&count);
  sort_commands(commands,count);
- FifoWriter out={.next=list+1,.lane=4};
+ FifoWriter out={.next=list+1,.shift=32};
  unsigned last_texture=~0u,last_palette=~0u,last_poly=~0u,last_color=~0u;
  unsigned last_raw_color=~0u;
  for(unsigned i=0;i<count;++i){
@@ -128,7 +143,8 @@ void x4_gpu_prepare(void){
    }
    int x=c->x[j],y=c->y[j];if(c->screen_space){x=32+x*4/5;y=24+y*4/5;}
    if(color!=last_color){emit(&out,FIFO_COLOR,color,0,1);last_color=color;}
-   emit_vertex(&out,uv^((j==1||j==2)?u:0)^((j>=2)?v:0),x,y,i,j==0);
+   /* x4_video_quad zeroes the UV fields. Keep the FIFO opcode. */
+   emit_vertex(&out,0,x,y,i,j==0);
   }
  }
  /* Commit the final group even when it has fewer than four opcodes. */

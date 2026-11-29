@@ -10,7 +10,7 @@ Eles ficam no computador e não são enviados ao GitHub.
 
 ## Estado atual
 
-A compilação atual é a **beta 9**. Ela inicia no título original e inclui:
+A compilação atual é a **beta 10**. Ela inicia no título original e inclui:
 
 - campanhas de X e Zero, validadas pelo usuário no DSi;
 - painel inferior com armas, energia, upgrades e radar;
@@ -19,8 +19,9 @@ A compilação atual é a **beta 9**. Ela inicia no título original e inclui:
 - opção para deixar Sigma com 1 HP e testar o encerramento direto.
 
 O retorno ao título depois dos créditos foi confirmado no DSi com X.
-O foco atual é fechar a qualidade de áudio, o desempenho e os detalhes
-da campanha de X4.
+A beta 10 reduz o custo da preparação gráfica, da medição de quadros e da
+mixagem com som desativado. A inicialização do motor foi testada no melonDS
+em modo DS e DSi com dados sintéticos.
 
 O desempenho e alguns detalhes de áudio ainda precisam de mais medições no
 console. Os resultados conhecidos estão em [testes no DSi](docs/HARDWARE_TESTS.md).
@@ -57,8 +58,8 @@ python3 native/compile.py
 ```
 
 O pacote aparece em `dist/native-n09/mmx4_ds_beta.nds`. Use-o localmente,
-pois contém recursos do seu dump. Para compilar a beta 9, use
-`python3 native/compile.py --n09`.
+pois contém recursos do seu dump. `python3 native/compile.py --n10` também
+seleciona a versão atual.
 
 No Windows, depois de preparar o ambiente pelo Linux ou WSL, execute
 `COMPILAR_JOGO.cmd`. Esse é o único atalho `.cmd` da raiz e sempre compila a
