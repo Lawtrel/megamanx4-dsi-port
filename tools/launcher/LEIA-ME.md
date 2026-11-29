@@ -1,4 +1,4 @@
-# Megaman X4 Ds · Launcher beta 9
+# Megaman X4 Ds · Launcher beta 10
 
 Use seu próprio dump USA **SLUS-00561** em formato `.bin`. O launcher verifica
 o SHA-256 e monta `mmx4_ds_beta.nds` localmente. A pasta temporária usada durante

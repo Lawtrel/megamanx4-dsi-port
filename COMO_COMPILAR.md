@@ -55,9 +55,9 @@ A compilação verifica os patches locais, prepara recursos e áudio, compila o
 código ARM9, executa os testes e verifica os cabeçalhos, símbolos e dados
 internos antes de criar o pacote local.
 
-O `.nds` da beta 9 fica em `dist/native-n09/mmx4_ds_beta.nds`.
-Para compilar a beta 9, use `python3 native/compile.py --n09` no Linux
-ou WSL. A saída fica em `dist/native-n09/mmx4_ds_beta.nds`.
+O `.nds` da beta 10 fica em `dist/native-n09/mmx4_ds_beta.nds`. No Linux
+ou WSL, `python3 native/compile.py --n10` também seleciona a versão atual.
+Os diagnósticos da beta 10 são gravados como `/mmx4/native_n10_*.log`.
 Para usar uma imagem própria no menu do console, forneça um BMP indexado de 32×32
 e 4 bits, com até 15 cores além da transparência:
 
@@ -166,6 +166,6 @@ não o anexe ao repositório público ou a uma release.
 
 ## Cutscenes desativadas
 
-A beta 9 mantém os vídeos desativados e dispensa o FFmpeg. As chamadas
+A beta 10 mantém os vídeos desativados e dispensa o FFmpeg. As chamadas
 originais seguem imediatamente para o próximo evento. Os arquivos e
 ferramentas históricos da N08 não entram na compilação atual.

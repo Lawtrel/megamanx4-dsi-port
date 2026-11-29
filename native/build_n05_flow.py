@@ -11,7 +11,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / "ambiente/sdk"
 TARGET = "mmx4_ds_beta"
-TITLE = "Megaman X4 Ds;Native ARM9 engine;Beta 9"
+TITLE = "Megaman X4 Ds;Native ARM9 engine;Beta 10"
 FLOW = ROOT / "build/native/n05-flow/flow.o"
 HEADERS = ("x4_flow.h", "x4_archive.h", "x4_audio.h", "x4_save.h",
            "x4_n05_platform.h", "x4_n05_actors.h", "x4_video.h", "x4_sfx.h",
