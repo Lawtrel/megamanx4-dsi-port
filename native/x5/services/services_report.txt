@@ -1,0 +1,40 @@
+X5 PSY-Q / service coverage report
+==================================
+Source of truth (dynamic validation): native/x5/emulator.py HLE
+Linked modules: build/native/x5-link (60 modules, 275 autostubs)
+
+Unresolved categories (build/native/x5-link/unresolved.txt):
+  asm_only_func          63   (3 of 66 ported in native/x5/asm_port/ports)
+  dead_or_missing_data   23   (PSY-Q interrupt/card objects -> x5_dead_data)
+  libgcc                  7   (resolved per module from libgcc.a)
+  linker_absolute         2   (g_ovl_a_vram / g_ovl_b_vram)
+  psyq_service          159   (HLE validated in emulator.py; native C pending)
+  x5_native_stub         61   (53 b_dispatch stubs + 8 native entry stubs)
+
+HLE-validated services in native/x5/emulator.py:
+  CD: CdInit, CdReset, CdControl/B/F, CdReady, CdGetSector, CdSync, CdLastCom,
+      CdMix, CdRead, CdRead2, CdReadSync, CdIntToPos, CdPosToInt, CdSearchFile,
+      CdReadyCallback, CdDataCallback
+  GPU: ResetGraph, InitGeom, SetGeomOffset, SetGeomScreen, GetTPage,
+      SetDefDrawEnv, SetDefDispEnv, SetDrawArea, SetDrawOffset, SetDrawMode,
+      ClearImage, DrawSync, DrawSyncCallback, PutDispEnv, PutDrawEnv,
+      DrawOTag, ClearOTagR, MoveImage, LoadImage, SetDispMask
+  PAD: PadInitDirect, PadStartCom, ChangeClearPAD, PadInfoMode, PadGetState,
+      PadSetAct, PadSetActAlign, _padIntPad, _padIsVsync
+  SPU/SS: SsInit/Start/End/Quit, table/tick/mixer setters, SsVab*,
+      SsUt*, SpuSetTransferMode, SpuGetKeyStatus, _spu_t, etc. (no-op HLE)
+  Events/card: ResetCallback, StopCallback, OpenEvent, EnableEvent, TestEvent,
+      WaitEvent, InitCARD, StartCARD, _bu_init, InitMemcards, _card_*
+  Stream/DCT: StSetRing/StSetStream/StUnSetRing/StFreeRing, StGetNext,
+      DecDCTReset/in/out/vlc/outCallback
+  libc/math: memcpy, memset, strcpy, printf/format, open/close/read/write,
+      firstfile/nextfile, rsin, rcos, ratan2
+
+Observed service calls in the opening-stage harness run (build/emu-logs/emu18.log):
+  VSync (every frame), PadInfoMode/PadGetState/read_pads, PutDispEnv/DrawOTag/
+  ClearOTagR/PutDrawEnv, DrawSync, LoadImage, GetTPage, SetDrawMode, cd callbacks
+  during boot/title/stage loads, SPU VAB/tone calls, DCT stream calls for FMV.
+
+Native C implementation still required for the DSi package.  Do not link C
+service replacements into the harness profile until the emulator is taught to
+intercept them or a separate runtime link is used.

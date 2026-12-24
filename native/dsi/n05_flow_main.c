@@ -2,6 +2,7 @@
 #include <filesystem.h>
 #include <fat.h>
 #include <calico/nds/scfg.h>
+#include <calico/nds/nitrorom.h>
 #include <maxmod9.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +24,10 @@
 _Static_assert(KEY_A==X4_NDS_A&&KEY_B==X4_NDS_B&&KEY_SELECT==X4_NDS_SELECT&&KEY_START==X4_NDS_START&&
  KEY_RIGHT==X4_NDS_RIGHT&&KEY_LEFT==X4_NDS_LEFT&&KEY_UP==X4_NDS_UP&&KEY_DOWN==X4_NDS_DOWN&&
  KEY_L==X4_NDS_L&&KEY_R==X4_NDS_R&&KEY_X==X4_NDS_X&&KEY_Y==X4_NDS_Y,"Native controls must match the SDK keypad ABI");
+extern void x5_launch_from_x4(void);
+#ifndef X4_X5_AUTO_FRAMES
+#define X4_X5_AUTO_FRAMES 300
+#endif
 #ifdef X4_N06_GPU
 void x4_gpu_init(void);void x4_gpu_prepare(void);void x4_gpu_present(void);unsigned x4_gpu_words(void);
 unsigned x4_gpu_upload_batches(void);unsigned x4_gpu_upload_tiles(void);
@@ -137,9 +142,11 @@ static void lower_screen_begin(void){
 }
 static FILE* log_file;
 static char log_path[128];
-/* Ordinary samples fit in RAM until the next FAT directory update. */
-static char log_buffer[8192];
-enum {PROFILE_LOG_SYNC_INTERVAL=5};
+/* Profile lines accumulate in RAM so FAT writes and fsync stay out of the
+ * per-second diagnostic block. commit_log() runs on session and stage
+ * boundaries; inside a stage stdio only empties this buffer when it fills. */
+enum {LOG_BUFFER_BYTES=32768};
+static char log_buffer[LOG_BUFFER_BYTES];
 static volatile unsigned diagnostic_phase;
 static X4FlowState diagnostic_state;
 static bool log_descriptor_sync=true;
@@ -252,8 +259,13 @@ int main(int argc,char** argv){
  if(dsi)setCpuClock(true);
  x4_n05_set_dsi_mode(dsi);
  x4_sfx_set_cache_limit(dsi?4*1024*1024:96*1024);
- if(!nitroFSInit(NULL)){fail("Nao abriu os dados internos",-2);return 1;}
- if(fatInitDefault())initialize_logs();
+ {
+  NitroRom* nr=nitroromGetSelf();
+  if(!nr||!nitroFSMount(nr)){fail("Nao abriu os dados internos",-2);return 1;}
+ }
+ /* FAT probing hangs under melonDS DSi HLE without an SD image; keep NTR
+  * logging as before and skip FAT in DSi mode. */
+ if(!dsi&&fatInitDefault())initialize_logs();
  if(x4_lower_load_atlas("nitro:/ui/lower-ui.dat")){fail("Atlas do painel indisponivel",-3);return 1;}
 #ifdef X4_N06_GPU
  x4_gpu_init();
@@ -286,10 +298,18 @@ int main(int argc,char** argv){
   uint64_t previous_present=0,frame_sum=0,frame_max_ticks=0,work_max_ticks=0;
   unsigned previous_field=0,frame_samples=0,late_frames=0;
   unsigned frame_histogram[101]={0},diagnostic_us=0;
-  unsigned log_samples=0,log_sync_us=0,logged_invalid_sequences=0;
+  unsigned log_sync_us=0,logged_invalid_sequences=0;
   int previous_log_stage=-1,previous_log_area=-1;
   lower_updates=lower_skips=lower_tiles=lower_total_us=lower_max_us=0;
   unsigned panel_field=vblanks;x4_lower_reset();lower_screen_begin();
+  int credits_run=0;
+#ifdef X4_X5_AUTO_TEST
+  unsigned x5_auto_frames=0;
+#endif
+#ifdef X4_X5_CREDITS_TEST
+  unsigned credits_test_frames=0;
+  int credits_test_started=0;
+#endif
   while(pmMainLoop()){
    uint64_t frame_start=tickGetCount();
    diagnostic_phase=1;x4_flow_state(&diagnostic_state);
@@ -321,6 +341,15 @@ int main(int argc,char** argv){
     if(mode!=x4_lower_mode())lower_screen_begin();
    }
    unsigned input=x4_controls_buttons(held);
+#ifdef X4_X5_CREDITS_TEST
+   if(!credits_test_started && ++credits_test_frames==(X4_X5_AUTO_FRAMES)){
+    credits_test_started=1;
+    if(x4_flow_debug_credits()==0){
+     simulation_clock=tickGetCount();last_simulation=0;previous=0;
+     lower_screen_begin();
+    }
+   }
+#endif
    t0=tickGetCount();
    diagnostic_phase=2;
 #ifdef X4_N06_GPU
@@ -338,6 +367,27 @@ int main(int argc,char** argv){
    logic_ticks+=tickGetCount()-t0;
    diagnostic_phase=3;t0=tickGetCount();x4_audio_update();audio_ticks+=tickGetCount()-t0;
    if(error){fail("Evento de fase",error);break;}
+   {
+    X4FlowState handoff;
+    x4_flow_state(&handoff);
+    if(handoff.state==11)credits_run=1;
+    else if(credits_run){
+     audio_stop();x4_flow_close();
+     if(log_file){fclose(log_file);log_file=NULL;}
+     irqDisable(IRQ_VBLANK);
+     x5_launch_from_x4();
+     return 0;
+    }
+   }
+#ifdef X4_X5_AUTO_TEST
+   if(++x5_auto_frames==(X4_X5_AUTO_FRAMES)){
+    audio_stop();x4_flow_close();
+    if(log_file){fclose(log_file);log_file=NULL;}
+    irqDisable(IRQ_VBLANK);
+    x5_launch_from_x4();
+    return 0;
+   }
+#endif
    diagnostic_phase=4;t0=tickGetCount();gfx_errors+=x4_flow_draw(pixels);draw_ticks+=tickGetCount()-t0;
 #ifdef X4_N06_GPU
    diagnostic_phase=7;t0=tickGetCount();x4_gpu_prepare();prepare_ticks+=tickGetCount()-t0;
@@ -412,11 +462,11 @@ int main(int argc,char** argv){
 #endif
      fprintf(log_file,"LOG_IO previous_sync_us=%u\n",log_sync_us);
      log_sync_us=0;
-     if(++log_samples>=PROFILE_LOG_SYNC_INTERVAL||s.stage!=previous_log_stage||s.area!=previous_log_area){
+     if(s.stage!=previous_log_stage||s.area!=previous_log_area){
       uint64_t sync_start=tickGetCount();
       commit_log();
       log_sync_us=(tickGetCount()-sync_start)*1000000/TICK_FREQ;
-      log_samples=0;previous_log_stage=s.stage;previous_log_area=s.area;
+      previous_log_stage=s.stage;previous_log_area=s.area;
      }
     }
     lower_updates=lower_skips=lower_tiles=lower_total_us=lower_max_us=0;

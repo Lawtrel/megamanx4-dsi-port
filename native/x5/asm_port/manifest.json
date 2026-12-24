@@ -1,0 +1,600 @@
+{
+  "schema": "x5-asm-port-manifest-v1",
+  "reference": "referencias/mmx5-decomp@b386858336e1e97b817c6cebf204d57c76317944",
+  "ports": [
+    {
+      "name": "func_80016850",
+      "module": "main",
+      "source": "asm/us/main/game_80016850.s",
+      "port": "ports/main/func_80016850.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80016E78",
+      "module": "main",
+      "source": "asm/us/main/game_80016E78.s",
+      "port": "ports/main/func_80016E78.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80018AEC",
+      "module": "main",
+      "source": "asm/us/main/game_80018AEC.s",
+      "port": "ports/main/func_80018AEC.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80019130",
+      "module": "main",
+      "source": "asm/us/main/game_80019130.s",
+      "port": "ports/main/func_80019130.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80020BF4",
+      "module": "main",
+      "source": "asm/us/main/game_80020BF4.s",
+      "port": "ports/main/func_80020BF4.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80026570",
+      "module": "main",
+      "source": "asm/us/main/game_80026570.s",
+      "port": "ports/main/func_80026570.c",
+      "status": "ported",
+      "validation": "Harness Unicorn: replaces autostub (no unimplemented calls in emu run after f5540).",
+      "test": "tests/validation.md"
+    },
+    {
+      "name": "func_80026CAC",
+      "module": "main",
+      "source": "asm/us/main/game_80026CAC.s",
+      "port": "ports/main/func_80026CAC.c",
+      "status": "ported",
+      "validation": "Porta existente; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py).",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002C938",
+      "module": "main",
+      "source": "asm/us/main/game_8002C938.s",
+      "port": "ports/main/func_8002C938.c",
+      "status": "ported",
+      "validation": "Porta existente; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py).",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002CA10",
+      "module": "main",
+      "source": "asm/us/main/game_8002C938.s",
+      "port": "ports/main/func_8002CA10.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002F460",
+      "module": "main",
+      "source": "asm/us/main/game_8002F460.s",
+      "port": "ports/main/func_8002F460.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002FCC8",
+      "module": "main",
+      "source": "asm/us/main/game_8002FCC8.s",
+      "port": "ports/main/func_8002FCC8.c",
+      "status": "ported",
+      "validation": "Harness Unicorn: replaces autostub; collision flags now computed in stage frame loop.",
+      "test": "tests/validation.md"
+    },
+    {
+      "name": "func_80032844",
+      "module": "main",
+      "source": "asm/us/main/game_80032844.s",
+      "port": "ports/main/func_80032844.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800336D4",
+      "module": "main",
+      "source": "asm/us/main/game_800336D4.s",
+      "port": "ports/main/func_800336D4.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80033AA4",
+      "module": "main",
+      "source": "asm/us/main/game_800336D4.s",
+      "port": "ports/main/func_80033AA4.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80033E14",
+      "module": "main",
+      "source": "asm/us/main/game_800336D4.s",
+      "port": "ports/main/func_80033E14.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80037E14",
+      "module": "main",
+      "source": "asm/us/main/game_80037E14.s",
+      "port": "ports/main/func_80037E14.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80038008",
+      "module": "main",
+      "source": "asm/us/main/game_80037E14.s",
+      "port": "ports/main/func_80038008.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8003EA98",
+      "module": "main",
+      "source": "asm/us/main/game_8003EA98.s",
+      "port": "ports/main/func_8003EA98.c",
+      "status": "ported",
+      "validation": "Porta existente; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py).",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80042494",
+      "module": "main",
+      "source": "asm/us/main/game_80042494.s",
+      "port": "ports/main/func_80042494.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80046608",
+      "module": "main",
+      "source": "asm/us/main/game_80046608.s",
+      "port": "ports/main/func_80046608.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800535C8",
+      "module": "main",
+      "source": "asm/us/main/game_800535C8.s",
+      "port": "ports/main/func_800535C8.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80054610",
+      "module": "main",
+      "source": "asm/us/main/game_80054610.s",
+      "port": "ports/main/func_80054610.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800549E8",
+      "module": "main",
+      "source": "asm/us/main/game_800549E8.s",
+      "port": "ports/main/func_800549E8.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F56D8_ovl00",
+      "module": "ovl00",
+      "source": "asm/us/rockx5/ovl00/ovl00_800F56D8.s",
+      "port": "ports/ovl00/func_800F56D8_ovl00.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7C7C_ovl00",
+      "module": "ovl00",
+      "source": "asm/us/rockx5/ovl00/ovl00_800F7C7C.s",
+      "port": "ports/ovl00/func_800F7C7C_ovl00.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F15AC_ovl00",
+      "module": "ovl00",
+      "source": "asm/us/rockx5/ovl00/ovl00_800F15AC.s",
+      "port": "ports/ovl00/ovl00_800F15AC.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF424_ovl01",
+      "module": "ovl01",
+      "source": "asm/us/rockx5/ovl01/ovl01_800EF424.s",
+      "port": "ports/ovl01/func_800EF424_ovl01.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F71E8_ovl01",
+      "module": "ovl01",
+      "source": "asm/us/rockx5/ovl01/ovl01_800F71E8.s",
+      "port": "ports/ovl01/ovl01_800F71E8.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F26AC_ovl03",
+      "module": "ovl03",
+      "source": "asm/us/rockx5/ovl03/ovl03_800F26AC.s",
+      "port": "ports/ovl03/func_800F26AC_ovl03.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F31A0_ovl03",
+      "module": "ovl03",
+      "source": "asm/us/rockx5/ovl03/ovl03_800F31A0.s",
+      "port": "ports/ovl03/func_800F31A0_ovl03.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F5E58_ovl03",
+      "module": "ovl03",
+      "source": "asm/us/rockx5/ovl03/ovl03_800F5E58.s",
+      "port": "ports/ovl03/func_800F5E58_ovl03.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEA20_ovl06",
+      "module": "ovl06",
+      "source": "asm/us/rockx5/ovl06/ovl06_800EEA20.s",
+      "port": "ports/ovl06/func_800EEA20_ovl06.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEC50_ovl07",
+      "module": "ovl07",
+      "source": "asm/us/rockx5/ovl07/ovl07_800EEC50.s",
+      "port": "ports/ovl07/func_800EEC50_ovl07.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEF88_ovl07",
+      "module": "ovl07",
+      "source": "asm/us/rockx5/ovl07/ovl07_800EEF88.s",
+      "port": "ports/ovl07/func_800EEF88_ovl07.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FD530_ovl07",
+      "module": "ovl07",
+      "source": "asm/us/rockx5/ovl07/ovl07_800FD530.s",
+      "port": "ports/ovl07/func_800FD530_ovl07.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F1934_ovl08",
+      "module": "ovl08",
+      "source": "asm/us/rockx5/ovl08/ovl08_800F1934.s",
+      "port": "ports/ovl08/func_800F1934_ovl08.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF44C_ovl09",
+      "module": "ovl09",
+      "source": "asm/us/rockx5/ovl09/ovl09_800EF44C.s",
+      "port": "ports/ovl09/func_800EF44C_ovl09.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F08E0_ovl09",
+      "module": "ovl09",
+      "source": "asm/us/rockx5/ovl09/ovl09_800F08E0.s",
+      "port": "ports/ovl09/func_800F08E0_ovl09.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F2234_ovl09",
+      "module": "ovl09",
+      "source": "asm/us/rockx5/ovl09/ovl09_800F2234.s",
+      "port": "ports/ovl09/func_800F2234_ovl09.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F6FE0_ovl09",
+      "module": "ovl09",
+      "source": "asm/us/rockx5/ovl09/ovl09_800F6FE0.s",
+      "port": "ports/ovl09/func_800F6FE0_ovl09.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7D28_ovl09",
+      "module": "ovl09",
+      "source": "asm/us/rockx5/ovl09/ovl09_800F7D28.s",
+      "port": "ports/ovl09/func_800F7D28_ovl09.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7FC4_ovl09",
+      "module": "ovl09",
+      "source": "asm/us/rockx5/ovl09/ovl09_800F7FC4.s",
+      "port": "ports/ovl09/func_800F7FC4_ovl09.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EFB68_ovl10",
+      "module": "ovl10",
+      "source": "asm/us/rockx5/ovl10/ovl10_800EFB68.s",
+      "port": "ports/ovl10/func_800EFB68_ovl10.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F02F0_ovl10",
+      "module": "ovl10",
+      "source": "asm/us/rockx5/ovl10/ovl10_800F02F0.s",
+      "port": "ports/ovl10/func_800F02F0_ovl10.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F2EF0_ovl10",
+      "module": "ovl10",
+      "source": "asm/us/rockx5/ovl10/ovl10_800F2EF0.s",
+      "port": "ports/ovl10/func_800F2EF0_ovl10.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F1EA4_ovl11",
+      "module": "ovl11",
+      "source": "asm/us/rockx5/ovl11/ovl11_800F1EA4.s",
+      "port": "ports/ovl11/func_800F1EA4_ovl11.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF988_ovl12",
+      "module": "ovl12",
+      "source": "asm/us/rockx5/ovl12/ovl12_800EF988.s",
+      "port": "ports/ovl12/func_800EF988_ovl12.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF988_ovl14",
+      "module": "ovl14",
+      "source": "asm/us/rockx5/ovl14/ovl14_800EF988.s",
+      "port": "ports/ovl14/func_800EF988_ovl14.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEC00_ovl18",
+      "module": "ovl18",
+      "source": "asm/us/rockx5/ovl18/ovl18_800EEC00.s",
+      "port": "ports/ovl18/func_800EEC00_ovl18.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F4A08_ovl18",
+      "module": "ovl18",
+      "source": "asm/us/rockx5/ovl18/ovl18_800F4A08.s",
+      "port": "ports/ovl18/func_800F4A08_ovl18.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF858_ovl20",
+      "module": "ovl20",
+      "source": "asm/us/rockx5/ovl20/ovl20_800EF858.s",
+      "port": "ports/ovl20/func_800EF858_ovl20.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F2560_ovl20",
+      "module": "ovl20",
+      "source": "asm/us/rockx5/nonmatchings/ovl20/func_800F2560_ovl20/func_800F2560_ovl20.s",
+      "port": "ports/ovl20/func_800F2560_ovl20.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F01CC_ovl25",
+      "module": "ovl25",
+      "source": "asm/us/rockx5/ovl25/ovl25_800F01CC.s",
+      "port": "ports/ovl25/func_800F01CC_ovl25.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7D68_ovl27",
+      "module": "ovl27",
+      "source": "asm/us/rockx5/ovl27/ovl27_800F7D68.s",
+      "port": "ports/ovl27/func_800F7D68_ovl27.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F25DC_ovl28",
+      "module": "ovl28",
+      "source": "asm/us/rockx5/ovl28/ovl28_800F25DC.s",
+      "port": "ports/ovl28/func_800F25DC_ovl28.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7578_ovl28",
+      "module": "ovl28",
+      "source": "asm/us/rockx5/ovl28/ovl28_800F7578.s",
+      "port": "ports/ovl28/func_800F7578_ovl28.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F8A20_ovl28",
+      "module": "ovl28",
+      "source": "asm/us/rockx5/ovl28/ovl28_800F8A20.s",
+      "port": "ports/ovl28/func_800F8A20_ovl28.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F6BE0_ovl29",
+      "module": "ovl29",
+      "source": "asm/us/rockx5/ovl29/ovl29_800F6BE0.s",
+      "port": "ports/ovl29/func_800F6BE0_ovl29.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA18C_ovl31",
+      "module": "ovl31",
+      "source": "asm/us/rockx5/ovl31/10618C.s",
+      "port": "ports/ovl31/func_800FA18C_ovl31.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FCE44_ovl31",
+      "module": "ovl31",
+      "source": "asm/us/rockx5/ovl31/ovl31_800FCE44.s",
+      "port": "ports/ovl31/func_800FCE44_ovl31.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FD8F8_ovl34",
+      "module": "ovl34",
+      "source": "asm/us/rockx5/ovl34/ovl34_800FD8F8.s",
+      "port": "ports/ovl34/func_800FD8F8_ovl34.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA740_ovl35",
+      "module": "ovl35",
+      "source": "asm/us/rockx5/ovl35/ovl35_800FA740.s",
+      "port": "ports/ovl35/func_800FA740_ovl35.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FF4EC_ovl35",
+      "module": "ovl35",
+      "source": "asm/us/rockx5/ovl35/ovl35_800FF4EC.s",
+      "port": "ports/ovl35/func_800FF4EC_ovl35.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA0BC_ovl36",
+      "module": "ovl36",
+      "source": "asm/us/rockx5/ovl36/1238BC.s",
+      "port": "ports/ovl36/func_800FA0BC_ovl36.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA058_ovl39",
+      "module": "ovl39",
+      "source": "asm/us/rockx5/ovl39/130858.s",
+      "port": "ports/ovl39/func_800FA058_ovl39.c",
+      "status": "ported",
+      "validation": "Portado do asm US; compila\u00e7\u00e3o individual ARM9 OK (check_ports.py/audit_ports.py); rebuild/relink completo pendente pelo agente principal.",
+      "test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA39C_ovl40",
+      "module": "ovl40",
+      "source": "asm/us/rockx5/ovl40/ovl40_800FA39C.s",
+      "port": "ports/ovl40/ovl40_800FA39C.c",
+      "status": "ported",
+      "validation": "Harness Unicorn: ovl40 subhandler 7 advances to 8 after timer expiry (emu8.log f4140-f4270).",
+      "test": "tests/validation.md"
+    }
+  ]
+}
