@@ -620,6 +620,8 @@ def main():
     ap.add_argument("--elf-only", action="store_true")
     ap.add_argument("--copy-to", default=None)
     ap.add_argument("--trace-state", action="store_true")
+    ap.add_argument("--diag", action="store_true",
+                    help="lower-screen diagnostics panel (X4 style, compile-time X5_DIAG)")
     ap.add_argument("--auto-input", action="store_true")
     ap.add_argument("--stub-gpu", action="store_true")
     ap.add_argument("--fast-present", action="store_true")
@@ -643,6 +645,8 @@ def main():
     if args.trace_state:
         EXTRA_DEFINES.append("-DX5_TRACE_STATE")
         EXTRA_DEFINES.append("-DX5_DEBUG_LOGS")
+    if args.diag:
+        EXTRA_DEFINES.append("-DX5_DIAG")
     if args.auto_input:
         EXTRA_DEFINES.append("-DX5_AUTO_INPUT")
     if args.integrated_objects:

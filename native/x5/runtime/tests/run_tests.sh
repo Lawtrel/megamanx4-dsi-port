@@ -20,6 +20,9 @@ gcc -no-pie -O0 -Wall -Wextra -fno-builtin -I.. -DX5_AUDIO_HOST_TEST test_audio_
 gcc -no-pie -O0 -Wall -Wextra -fno-builtin -I.. -DX5_AUDIO_HOST_TEST test_sfx_host.c ../x5_sfx.c -lm -o "$TMP/test_sfx_host"
 "$TMP/test_sfx_host"
 
+gcc -no-pie -O0 -Wall -Wextra -fno-builtin -I.. -I../../render test_x5_diag_host.c ../x5_diag.c -o "$TMP/test_x5_diag_host"
+"$TMP/test_x5_diag_host"
+
 if [ -x /home/law/.local/x5env/bin/python ]; then
   /home/law/.local/x5env/bin/python test_vsync_unicorn.py
 else

@@ -180,3 +180,45 @@ para 60 fps constantes**.
   `StGetNext` pula); validar fases/chefes/finais no hardware; retomar
   integração X4→X5 (tamanho do ROM integrado com todo o conteúdo X5 passa de
   700 MB — precisará compactar/reduzir áudio).
+
+## Atualização 26/12 — reestruturação X4 (standalone), diag e correção de áudio
+
+- **ROM final standalone atualizada**: `C:\Users\Administrator\mmx5_dsi.nds`,
+  436.567.040 B, SHA-256
+  `84d508fc35247dd45b367540c2f513717f8652ade95ffb3dd7d7f9b4f0c9966a`,
+  87 arquivos no NitroFS (31 faixas PCM 18,9 kHz, 5 filmes, 51 bancos SFX,
+  62 arquivos core), build **sem** `--diag`/trace/auto-input.
+- **Renderer alinhado ao modelo X4**: split prepare/present em
+  `native/x5/render/x5_3d.c` — `x5_3d_end_frame()` constrói a display list,
+  planeja uploads e faz flush das fontes na CPU antes do VBlank;
+  `x5_3d_present()` só espera a janela, faz os uploads DMA planejados e
+  submete com `glCallList`/`glFlush(GL_TRANS_MANUALSORT)`. Stats movidos para
+  `x5_gpu_stats.h`. Investigação pixel a pixel dos pixels brutos da captura
+  de gameplay descartou o artefato de grade escura de 16 px (era
+  reescalonamento da pré-visualização, não do framebuffer).
+- **Diagnóstico estilo X4**: novo painel opcional compile-time `X5_DIAG`
+  (`native/x5/runtime/x5_diag.c/.h`, flag `--diag` no build), tela inferior
+  com FPS/frames/tempo, GPU 3D (quads, fallback, uploads, waits, cache),
+  áudio (música/posição, VAB/KEY/SEP, SPU/SFX), memória/overlays e crash
+  estruturado; refresh a cada 15 frames apresentados, escreve só linhas
+  alteradas. O HUD improvisado de `X5_TRACE_STATE` no hook de present foi
+  removido. Validado no melonDS: painel legível, `FB 0` no título, música
+  e SFX ativos em gameplay.
+- **Áudio — correção importante**: o contrato síncrono estilo X4
+  (`soundSynchronize()` em play/stop do backend ARM7) **trava a thread do
+  jogo no primeiro SFX** (tela READY congelada) porque a thread do jogo X5
+  roda em SVC com IRQ mascarada e o ack do FIFO do Calico é via IRQ.
+  Restaurado o backend assíncrono com liberação deferida de pins do cache
+  por 2 ticks de frame (`x5_sfx_tick`), agora correta (pin só baixa quando
+  o deferimento vence). Sem o sync: frames avançam, SFX tocam (KEY/SPU
+  ativos) e o jogo sai do READY para gameplay.
+- **Validação 26/12 (melonDS 1.1 DSi HLE)**: testes host render/3D/runtime
+  verdes (incl. novo `test_x5_diag_host` e Unicorn vsync); ROM final sem
+  crash 150 s (título → READY → gameplay demo com X e Zero em fases
+  distintas, música tr=2 e SFX ativos no build diag). O crash `c=11`
+  (`func_80056458`) ocorre só em saltos diretos `(c,d)` do sweep, que pulam
+  o fluxo real `load_stage`/CD que popula os ponteiros de buffer do
+  scratchpad via callback `func_80014A30` — não reproduz no fluxo real;
+  `InitGeom` do PSY-Q é só GTE e não deve ser usado para isso.
+- **Pendências**: fps no DSi físico; save FAT com SD; filmes (HLE pula);
+  integração X4→X5 (ROM integrado >700 MB, precisa estratégia de tamanho).

@@ -1,9 +1,12 @@
 /* ARM9 control of Calico's ARM7 sound driver for X5: pre-baked PCM SFX on
  * channels 8..15, while Maxmod streams music on its own channels.
  *
- * Commands are asynchronous.  Cache reuse is protected by deferring pin
- * release for two ARM9 frames (x5_sfx_tick), which is far longer than the
- * ARM7 command queue latency, so we never block the game on soundSynchronize.
+ * Asynchronous like the original X5 backend: the game thread runs in SVC
+ * with IRQ masked, so Calico's IRQ-driven soundSynchronize() ack can never
+ * arrive there (it deadlocks on the first SFX -- verified in melonDS).
+ * Cache-slot pins are therefore released two frame ticks later by
+ * x5_sfx_tick(), far past the ARM7 command-queue latency. (X4 can afford
+ * the synchronous contract: its game thread keeps IRQ enabled.)
  */
 #include <nds.h>
 #include <maxmod9.h>

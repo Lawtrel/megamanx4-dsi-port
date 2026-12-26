@@ -24,6 +24,7 @@
 #include "memory_map.h"
 #include "x5_layout.h"
 #include "x5_save.h"
+#include "x5_diag.h"
 
 #ifdef X5_DEBUG_LOGS
 #define X5_LOG(...) iprintf(__VA_ARGS__)
@@ -62,6 +63,16 @@ static int g_file_id[X5_FILE_COUNT];
 static uint32_t g_ovl_cache_size[X5_OVL_COUNT];
 static int32_t g_ovl_cache_off[X5_OVL_COUNT];
 static uint8_t g_ovl_loaded[X5_OVL_COUNT];
+static int32_t g_ovl_last_idx = -1;
+static uint32_t g_ovl_last_dest;
+static uint32_t g_ovl_loads;
+
+void x5_overlay_info(int32_t *last_idx, uint32_t *last_dest,
+                     uint32_t *loads) {
+    if (last_idx) *last_idx = g_ovl_last_idx;
+    if (last_dest) *last_dest = g_ovl_last_dest;
+    if (loads) *loads = g_ovl_loads;
+}
 
 static void x5_fail_screen(const char *title, const char *detail) {
     iprintf("\x1b[2J\x1b[0;0H%s\n\n%s\n\nDesligue o console.\n",
@@ -74,6 +85,10 @@ static void x5_halt_forever(void) {
 }
 
 static void crash_handler(ExcptContext *ctx, unsigned flags) {
+#ifdef X5_DIAG
+    x5_diag_crash(ctx, flags);
+    for (;;) __asm__ volatile("nop");
+#else
     iprintf("\x1b[2J\x1b[0;0HX5 ARM9 EXCECAO %x\n"
             "PC=%08lx LR=%08lx SP=%08lx\n"
             "CPSR=%08lx\n",
@@ -97,6 +112,7 @@ static void crash_handler(ExcptContext *ctx, unsigned flags) {
     }
     iprintf("Travado.\n");
     for (;;) __asm__ volatile("nop");
+#endif
 }
 
 void x5_runtime_fail(const char *msg) {
@@ -228,6 +244,9 @@ int x5_cd_preload_overlay(uint32_t idx, uint32_t dest,
             }
         }
     }
+    g_ovl_last_idx = (int32_t)idx;
+    g_ovl_last_dest = dest;
+    g_ovl_loads++;
     if (blob) *blob = src;
     if (blob_size) *blob_size = size;
     return 1;
@@ -272,59 +291,10 @@ uint32_t x5_pad_read_buttons(int port) {
     return b;
 }
 
-#ifdef X5_TRACE_STATE
-extern volatile uint8_t D_800D1F28[];
-extern volatile uint8_t D_8009A420[];
-extern volatile uint8_t D_80070EA0[];
-extern volatile uint8_t D_8009811C[];
-extern volatile uint8_t D_80091D50[];
-extern volatile uint8_t D_800E5BE9;
-extern volatile uint32_t D_800E5A24;
-extern volatile uint32_t D_800E5A30;
-extern volatile uint8_t g_playthrough_state[];
-static uint32_t x5_trace_last_frame;
-static uint32_t x5_present_count;
-#endif
-
 void x5_present_hook(uint32_t frame, int32_t mode) {
-    if (mode == 0) {
-#ifdef X5_TRACE_STATE
-        x5_present_count++;
-#endif
-    }
     x5_gpu_present(frame, mode);
-#ifdef X5_TRACE_STATE
-    if (mode == 0 && frame - x5_trace_last_frame >= 60u) {
-        X5AudioStats st;
-        x5_trace_last_frame = frame;
-        x5_audio_stats(&st);
-        iprintf("[12;0Hf=%lu P=%lu s=%u,%u,%u,%u",
-                (unsigned long)frame, (unsigned long)x5_present_count,
-                D_800D1F28[0], D_800D1F28[1], D_800D1F28[2], D_800D1F28[3]);
-        iprintf("[13;0Hc=%u,%u g=%u,%u,%u,%u l=%lu",
-                g_playthrough_state[0x0C], g_playthrough_state[0x0D],
-                g_playthrough_state[0], g_playthrough_state[1],
-                g_playthrough_state[2], g_playthrough_state[3],
-                (unsigned long)D_800E5A24);
-        iprintf("[14;0HAmst=%lu tr=%ld act=%u out=%lu",
-                (unsigned long)st.music_starts, (long)st.last_track,
-                (unsigned long)x5_audio_cd_music_active(),
-                (unsigned long)st.output_frames);
-        iprintf("[15;0HAvab=%lu on=%lu av=%u",
-                (unsigned long)st.vab_opens, (unsigned long)st.key_ons,
-                (unsigned)st.active_voices);
-        iprintf("[16;0HApos=%lu",
-                (unsigned long)x5_audio_cd_position());
-        {
-            X5Gpu3dStats g3; x5_3d_get_stats(&g3);
-            iprintf("[17;0H3D f=%lu fb=%lu q=%lu",
-                    (unsigned long)g3.frames, (unsigned long)g3.fallback_frames,
-                    (unsigned long)g3.quads);
-            iprintf("[18;0H3D u=%lu b=%lu w=%lu late=%lu",
-                    (unsigned long)g3.upload_runs, (unsigned long)g3.upload_bytes,
-                    (unsigned long)g3.upload_waits, (unsigned long)g3.upload_late);
-        }
-    }
+#ifdef X5_DIAG
+    if (mode == 0) x5_diag_on_present(frame, mode);
 #endif
 }
 
@@ -427,6 +397,9 @@ int x5_runtime_entry(void) {
     vramSetBankH(VRAM_H_SUB_BG);
     consoleInit(NULL, 0, BgType_Text4bpp, BgSize_T_256x256, 15, 0, false,
                 true);
+#ifdef X5_DIAG
+    x5_diag_reset();
+#endif
     lcdMainOnTop();
     setExceptionHandler(crash_handler);
     X5_LOG("X5 native DSi\n");

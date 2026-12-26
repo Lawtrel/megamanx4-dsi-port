@@ -180,6 +180,9 @@ static unsigned semi_counter;
 static X5Gpu3dStats stats;
 static UploadRun *run_list;
 static unsigned run_count;
+static unsigned prepared_words;
+static unsigned prepared_runs;
+static int frame_prepared;
 
 static uint16_t active_tiles[X5V_TILES];
 static uint16_t active_pos[X5V_TILES];
@@ -893,17 +896,34 @@ void x5_3d_begin_frame(uint16_t clear_color) {
     cmd_count = 0;
     semi_counter = 0;
     frame_building = 1;
+    frame_prepared = 0;
     cache_live = 1;
+}
+
+static unsigned build_list(void);
+static unsigned plan_uploads(void);
+
+/* CPU-only preparation: build the packed FIFO list, plan upload runs and
+ * flush source snapshots before VBlank.  end_frame() runs during DrawOTag,
+ * well before present() touches any texture/palette bank. */
+static void prepare_frame(void) {
+    unsigned words = build_list();
+    DC_FlushRange(LIST_BUF, words * 4u);
+    prepared_words = words;
+    prepared_runs = plan_uploads();
+    frame_prepared = 1;
 }
 
 int x5_3d_end_frame(void) {
     frame_building = 0;
     stats.quads += cmd_count;
+    prepare_frame();
     return 1;
 }
 
 void x5_3d_abort_frame(void) {
     frame_building = 0;
+    frame_prepared = 0;
     cmd_count = 0;
     cache_live = 0;
     stats.fallback_frames++;
@@ -1252,12 +1272,12 @@ static void upload_run(const UploadRun *r) {
 }
 
 void x5_3d_present(int disp_on) {
-    unsigned list_words = 0;
+    unsigned list_words;
     unsigned runs;
     unsigned i;
     stats.frames++;
-    (void)frame_building;
     if (!disp_on) {
+        frame_prepared = 0;
         vblank_window_wait();
 #ifndef X5_3D_HOST_TEST
         if (!video_3d) enter_3d_mode();
@@ -1271,10 +1291,11 @@ void x5_3d_present(int disp_on) {
 #endif
         return;
     }
-    /* CPU-only preparation: build the list, plan uploads and flush caches. */
-    list_words = build_list();
-    DC_FlushRange(LIST_BUF, list_words * 4u);
-    runs = plan_uploads();
+    /* Normally end_frame() already prepared list/uploads on the CPU.  The
+     * fallback keeps direct host-test calls working without a second pass. */
+    if (!frame_prepared) prepare_frame();
+    list_words = prepared_words;
+    runs = prepared_runs;
     vblank_window_wait();
 #ifndef X5_3D_HOST_TEST
     if (!video_3d) enter_3d_mode();
@@ -1294,6 +1315,7 @@ void x5_3d_present(int disp_on) {
         x5_3d_host_submit(c, list_words > 1 ? LIST_BUF : 0, list_words);
 #endif
     }
+    frame_prepared = 0;
 }
 
 void x5_3d_init(void) {
@@ -1312,6 +1334,9 @@ void x5_3d_init(void) {
     prev_seq = 0xFFFFu;
     frame_clear_color = 0;
     frame_building = 0;
+    frame_prepared = 0;
+    prepared_words = 0;
+    prepared_runs = 0;
     video_3d = 0;
     cache_stale = 0;
     cache_live = 0;

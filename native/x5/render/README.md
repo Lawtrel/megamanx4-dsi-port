@@ -196,6 +196,12 @@ primitive or state aborts the attempt and the *same* frame is replayed by the
 software rasterizer from a restored PS1 GPU state snapshot. The software path
 is therefore still the reference/fallback and remains bit-exact.
 
+The X5 path follows the X4 renderer model (`native/src/x4_video.c` and
+`native/dsi/n06_gpu.c`): unified 8bpp/256-colour tiles, integer 4/5 screen
+coordinates, direct 4.12 UVs without an artificial half-texel offset, a
+CPU-only prepare phase, and VBlank-safe uploads followed by
+`glCallList`/`glFlush(GL_TRANS_MANUALSORT)`.
+
 ### Frame flow and fallback
 
 - The GPU path is attempted only when `gpu3d_enabled` (runtime switch,
@@ -209,9 +215,12 @@ is therefore still the reference/fallback and remains bit-exact.
   window, draw area start/end, draw offset, mask bits, dither). Then
   `x5_3d_begin_frame(clear_color)` resets the list builder and
   `gpu3d_record_otag()` walks the OT with the same node layout/state machine
-  as the software path. On success `x5_3d_end_frame()` commits the list and
-  `x5_gpu_present()` calls `x5_3d_present(disp_on)` instead of the software
-  presenter.
+  as the software path. On success `x5_3d_end_frame()` adds the command count
+  and **prepares on the CPU**: it builds the packed FIFO list, plans upload
+  runs and flushes source snapshots with `DC_FlushRange()`. `x5_gpu_present()`
+  then calls `x5_3d_present(disp_on)`, which only waits for the VBlank window,
+  performs the planned DMA uploads and submits the prepared list, instead of
+  building the list or scanning dirty bitmaps during VBlank.
 - On any rejected primitive/state, list overflow (>1500 quads), or in-OT image
   op, the recorder fails: `x5_3d_abort_frame()` discards the list, the PS1
   state snapshot is restored, `gpu3d_cooldown = 2`, the 3D cache is
@@ -231,6 +240,27 @@ is therefore still the reference/fallback and remains bit-exact.
   first 96 KiB of bank A. `x5_3d_begin_frame()` re-invalidates the cache on
   the next GPU frame.
 
+### Coordinates, projection and UVs
+
+- Every PS1 `320x240` coordinate is converted on the CPU with integer
+  arithmetic: `X = 32 + floor(x*4/5)`, `Y = 24 + floor(y*4/5)`. The projection
+  is `glOrthof32(32, 288, 216, 24, -4096, 4096)` with
+  `glViewport(0, 0, 255, 191)`, so one DS pixel is one unit and adjacent
+  primitives share identical integer edges.
+- Textured quads use 4.12 UVs (16 units per texel) relative to the 16x16
+  tile, with no half-texel offset: `u0..u1`/`v0..v1` are derived from the
+  clipped integer screen span so DS nearest sampling matches the software
+  oracle pixel centres.
+- All supported textures are decoded to 16x16 `GL_RGB256` (256-colour) tiles
+  with repeat S/T. `TEXF_COLOR0CLR` is enabled when the palette has
+  transparent entries; if PS1 palette index 0 is opaque, the first transparent
+  index is swapped with entry 0 (`swap`) and other transparent indices are
+  remapped to 0 (`zmask`/`zero` bitmap).
+- `GL_TEXTURE_2D | GL_BLEND` are enabled (no AA/outline). Each primitive gets a
+  monotonically increasing constant Z; semi-transparent primitives also get a
+  unique `POLY_ID` (`semi_id % 62 + 1`), and the list is submitted in OT order
+  with `glFlush(GL_TRANS_MANUALSORT)`.
+
 ### Supported ordering-table packets
 
 The OT walker accepts `0x00/0x01` NOPs, `E1` texpage, `E2` texture window,
@@ -243,73 +273,54 @@ X5 stage).
 
 | PS1 packet | GPU path | Notes |
 |---|---|---|
-| `0x2D`/`0x2C` raw textured quad | yes | 4 vertices, axis-aligned rectangle, non-gouraud, linear UVs (`u0==u2`, `u1==u3`, `v0==v1`, `v2==v3`), 4bpp/8bpp, `w,h <= 256`; split at 16-texel block boundaries so flipped, wrapped and multi-tile quads (up to 18x18 blocks) emit one DS quad per 16x16 tile |
+| `0x2D`/`0x2C` raw textured quad | yes | 4 vertices, axis-aligned rectangle, non-gouraud, linear UVs (`u0==u2`, `u1==u3`, `v0==v1`, `v2==v3`), 4bpp/8bpp decoded to RGB256, `w,h <= 256`; split on 16-texel block boundaries so flipped, wrapped and multi-tile quads emit one DS quad per 16x16 block |
 | `0x64`/`0x65`/`0x6C/0x6D/0x74/0x75/0x7C/0x7D` raw textured rect/sprite | yes | variable/1x1/8x8/16x16 sizes; 4bpp/8bpp; split into 16x16 tile quads across tile and 256-texel wrap boundaries |
 | `0x20..0x3F` untextured triangles/quads | yes | 3/4 vertices, flat or gouraud; opaque, or ABR0 semi -> `POLY_ALPHA(15)` (50/50 blend) |
 | `0x60..0x7F` solid rects/sprites (`0x60`/`0x62` etc.) | yes | opaque, ABR0 semi `POLY_ALPHA(15)`, or ABR2 grayscale subtractive fade approximated by a black alpha quad; `rgb = 0` fade is a no-op |
 | non-raw textured primitives, textured gouraud, 16bpp textures | no | software fallback |
 | `0x40..0x5F` lines | no | software fallback |
-| rotated/non-axis-aligned `0x2D`, >18x18 tile blocks or `>256` px | no | software fallback |
+| rotated/non-axis-aligned `0x2D`, >20 run blocks per axis or `>256` px | no | software fallback |
 | mask bits, non-default texture window, grid scaling, clip != `320x240` | no | software fallback |
 | ABR 1/3, textured semi with ABR != 0, non-gray ABR2 fade, ABR2 on polygons | no | software fallback |
 | GP0 `0x02`/`0x80`/`0xA0`/`0xC0` inside the OT | no | software fallback |
-
-Coordinate/state mapping:
-
-- The main screen uses `MODE_0_3D`; `glViewport(0, 0, 255, 191)` and
-  `glOrthof32(0, 320, 240, 0, -4096, 4096)` (y down) map logical `320x240`
-  coordinates onto the DS `256x192` 3D viewport (same 4:3 scaling as the Mode 5
-  software presentation). Vertex coordinates are 16-bit values on the DS
-  geometry FIFO.
-- Textured quads use 4.12 UVs (16 units = 1 texel) with a half-texel offset
-  (`-8` units) so DS nearest sampling hits PS1 texel centers. Textures are
-  16x16 `GL_RGB16` (4bpp, 16-color CLUT) or `GL_RGB256` (8bpp, 256-color CLUT)
-  with repeat S/T. `TEXF_COLOR0CLR` is enabled when the palette has
-  transparent entries; if PS1 palette index 0 is opaque, the first transparent
-  index is swapped with entry 0 in the decoded palette (`swap`) and other
-  transparent indices are remapped to 0 (`zmask`/`zero` bitmap).
-- `GL_TEXTURE_2D | GL_BLEND` are enabled (no AA/outline). Each primitive gets a
-  monotonically increasing constant Z; semi-transparent primitives also get a
-  unique `POLY_ID` (`semi_id % 62 + 1`), and the list is submitted in OT order
-  with `glFlush(GL_TRANS_MANUALSORT)`.
 
 ### Memory layout (arena and 3D VRAM)
 
 Texture/palette source snapshots and all cache metadata live in a fixed arena
 inside the unused DSi RAM gap between the end of the X5 main module and overlay
-slot A, so ARM9 `.bss` grows by only ~`0x80` bytes of scalar state:
+slot A, so ARM9 `.bss` grows by only a few dozen bytes of scalar state:
 
 | Arena offset | Size | Content |
 |---|---:|---|
 | base `0x02520000` | `0xE0000` | full arena (ends at `0x02600000`) |
 | `0x00000` | `0x20000` | FIFO display list: header word + up to 1500 quads x 21 words |
-| `0x20000` | `0x40000` | 2048 decoded 4bpp tile snapshots (128 B each) |
-| `0x60000` | `0x20000` | 512 decoded 8bpp tile snapshots (256 B each) |
-| `0x80000` | `0x10000` | 2048 16-color palette snapshots (32 B each) |
-| `0x90000` | `0x08000` | 64 256-color palette snapshots (512 B each) |
-| `0x98000` | `0x20A80` | metadata: tile/palette tables, hash chains, active lists, cell refcounts/bitmap, upload plan (`M_END = 0xB8A80 <= 0xE0000`) |
+| `0x20000` | `0x80000` | 2048 decoded 8bpp 16x16 tile snapshots (256 B each) |
+| `0xA0000` | `0x18000` | 192 decoded 256-colour GPU palette snapshots (512 B each) |
+| `0xB8000` | `<= 0x28000` | metadata: single `TileMeta` table (12 B x 2048), `PalMeta` table (44 B x 192), hash chains (4096 + 256 entries), 512 cell refs + cell bitmap, command buffer (1500 x 32 B), upload run plan (2304 x 8 B); `M_END <= 0xE0000` |
 
 DS 3D VRAM mapping:
 
 | Bank | DS mode | Content | Capacity |
 |---|---|---|---|
-| A | `VRAM_A_TEXTURE_SLOT0` | 4bpp 16x16 tiles 0..1023 | 128 KiB |
-| B | `VRAM_B_TEXTURE_SLOT1` | 4bpp 16x16 tiles 1024..2047 | 128 KiB |
-| C | untouched | libnds sub-screen console (standalone builds) | - |
-| D | `VRAM_D_TEXTURE_SLOT3` | 8bpp 16x16 tiles 0..511 | 128 KiB |
-| E | `VRAM_E_TEX_PALETTE` | 16-color palettes 0..2047 | 64 KiB |
-| F | `VRAM_F_TEX_PALETTE_SLOT4` | 256-color palettes 0..31 | 16 KiB |
-| G | `VRAM_G_TEX_PALETTE_SLOT5` | 256-color palettes 32..63 | 16 KiB |
+| A | `VRAM_A_TEXTURE_SLOT0` | 256-colour 16x16 tiles 0..511 | 128 KiB |
+| B | `VRAM_B_TEXTURE_SLOT1` | 256-colour 16x16 tiles 512..1023 | 128 KiB |
+| C | `VRAM_C_TEXTURE_SLOT2` | 256-colour 16x16 tiles 1024..1535 | 128 KiB |
+| D | `VRAM_D_TEXTURE_SLOT3` | 256-colour 16x16 tiles 1536..2047 | 128 KiB |
+| E | `VRAM_E_TEX_PALETTE` | 256-colour palettes 0..127 | 64 KiB |
+| F | `VRAM_F_TEX_PALETTE_SLOT4` | 256-colour palettes 128..159 | 16 KiB |
+| G | `VRAM_G_TEX_PALETTE_SLOT5` | 256-colour palettes 160..191 | 16 KiB |
+| H | `VRAM_H_SUB_BG` | lower-screen text console (diagnostics / crash) | 2 KiB |
 
-During each VBlank upload the affected bank is temporarily remapped to LCD
+During each VBlank DMA upload the affected bank is temporarily remapped to LCD
 inside a critical section, DMA3 copies the contiguous snapshot run, and the
 bank is mapped back to its texture/palette mode.
 
 ### Tile/palette cache and invalidation
 
-- Four pools: 2048 4bpp tiles, 512 8bpp tiles, 2048 16-color palettes and 64
-  256-color palettes, each with chained hash tables in the arena (1024/256/256/
-  32 buckets) keyed by `(tpage, u4, v4, clut&0x7fff)` / CLUT address.
+- One unified tile pool of 2048 8bpp/256-colour tiles keyed by
+  `(tpage, u4, v4, clut&0x7fff)` and one pool of 192 256-colour palettes keyed
+  by `clut`, each with chained hash tables in the arena (4096/256 buckets).
+  4bpp and 8bpp PS1 sources are decoded into the same 8bpp tile format.
 - Slots are allocated from a linear cursor; a slot used by the current frame
   (`cur_seq`) or the previous submitted frame (`prev_seq`) is never
   overwritten, protecting a display list still in flight. If a pool is full of
@@ -319,10 +330,10 @@ bank is mapped back to its texture/palette mode.
   (texture data plus CLUT row/column spans) and a cell bitmap; invalidation
   rectangles first test the bitmap, then scan only active slots for exact
   row/column overlap.
-- Dirty and live state use per-pool bitmaps (`*_dirty_bits`, `p*_live_bits`),
-  so upload planning walks only dirty bits. Invalidation unlinks live mappings
-  but keeps decoded/dirty snapshots for frames already built; dirty bits are
-  cleared as each run is uploaded.
+- Dirty and live state use per-pool bitmaps (`tile_dirty_bits`,
+  `pal_dirty_bits`, `pal_live_bits`), so upload planning walks only dirty
+  bits. Invalidation unlinks live mappings but keeps decoded/dirty snapshots
+  for frames already built; dirty bits are cleared as each run is uploaded.
 - `x5_3d_vram_invalidate()` is called from `Draw_ClearImage`, `Draw_LoadImage`
   and `Draw_MoveImage` in `x5_gpu.c`. Software frames call
   `x5_3d_cache_invalidate_all()`, so switching back to GPU always starts from
@@ -330,18 +341,19 @@ bank is mapped back to its texture/palette mode.
 
 ### Uploads and presentation
 
-- `plan_uploads()` collapses dirty slots into contiguous runs (max 64 4bpp
-  tiles, 32 8bpp tiles, 256 16-color palettes or 16 256-color palettes per run,
-  each at most 8 KiB; up to 8192 runs) and flushes source snapshots with
+- `end_frame()` calls `plan_uploads()`, which collapses dirty slots into
+  contiguous runs inside the same bank (max 32 tiles / 8 KiB, max 16
+  palettes / 8 KiB; up to 2304 runs) and flushes the source snapshots with
   `DC_FlushRange()` before VBlank.
 - `x5_3d_present()` waits for the VBlank window (`VCOUNT 192..204`), enters
-  `MODE_0_3D` if needed, runs each upload in the window (retrying/looping if
-  VCOUNT leaves it; `upload_waits`/`upload_late` stats), sets
-  `glClearColor` from the `PutDrawEnv` clear color, submits the list with
-  `glCallList()` and flushes with `glFlush(GL_TRANS_MANUALSORT)`.
+  `MODE_0_3D` if needed, runs each planned upload in the window
+  (`upload_waits`/`upload_late` stats), sets `glClearColor` from the
+  `PutDrawEnv` clear color, submits the prepared list with `glCallList()` and
+  flushes with `glFlush(GL_TRANS_MANUALSORT)`.
 - If `disp_on` is false the 3D presenter clears to black and skips uploads/list
-  submission. `x5_3d.h` exposes `X5Gpu3dStats` counters (frames, fallback
-  frames, quads, upload runs/bytes/waits/late, cache hits/misses).
+  submission. `x5_3d.h` exposes the shared `X5Gpu3dStats` counters
+  (`x5_gpu_stats.h`: frames, fallback frames, quads, upload runs/bytes/waits/
+  late, cache hits/misses), consumed by the compile-time `X5_DIAG` panel.
 
 ### Build flags and integration
 
@@ -350,16 +362,16 @@ bank is mapped back to its texture/palette mode.
   GPU-path branches in `x5_gpu.c`/`x5_ds_video.c` and the body of `x5_3d.c`
   are compiled out. `-DX5_GPU_3D=1` forces it on (needed for the 3D host
   tests).
-- No build-script changes are required: `native/x5/build_x5_runtime.py`
-  compiles every `native/x5/render/*.c` as ARM `-O3` (including `x5_3d.c`, which
-  is self-contained and needs `nds.h`/libnds headers on target), and
+- `native/x5/build_x5_runtime.py` compiles every `native/x5/render/*.c` as ARM
+  `-O3` (including `x5_3d.c`, which uses `nds.h`/libnds headers on target), and
   `native/build_x4x5.py` links the same directory. `x5_3d.c` hot emitters and
   invalidation are emitted in ARM mode via `X5_3D_HOT`, matching `x5_gpu.c`.
 - The arena assumes `0x02520000..0x02600000` stays free (main module ends
-  around `0x02513F50` in the current layout, overlay slot A starts at
+  around `0x02514050` in the current layout, overlay slot A starts at
   `0x02600000`). If the main layout grows past `0x02520000`, update
   `X5_3D_ARENA_BASE`/`X5_3D_ARENA_SIZE` together with the linker layout.
-  Bank C is left untouched for the libnds sub-screen console.
+  Banks A-D are all owned by the 3D texture pool; the lower-screen console uses
+  bank H.
 
 ### Limitations and known risks
 
@@ -378,19 +390,15 @@ bank is mapped back to its texture/palette mode.
 - **Restricted primitive/state coverage.** 16bpp textures, non-raw textured
   primitives, textured gouraud, lines, rotated raw quads, mask bits, texture
   window, grid scaling, non-`320x240` clips, in-OT image ops and large raw
-  quads fall back to software. `0x2D` splitting supports up to 18x18 tile
-  blocks and `w,h <= 256`.
+  quads fall back to software.
 - **Frame-shape requirements.** The frame needs a full-screen `PutDrawEnv`
   clear at `y=0/240`, `320x240` display geometry, and `draw_offset ==
   draw_area_start`-style stage layout to stay on the GPU path.
-- **Mode switching/upload timing** (Mode 5 <-> Mode 0 inside VBlank, bank
-  remapping and DMA timing at VCOUNT 192..204) and actual frame time still
-  need validation on melonDS/hardware; only host tests, ARM cross-compilation
-  and build-script link checks are verified here. A host replay of 22 captured
-  X5 ordering tables (13 gameplay frames plus fades/overlays/other scenes) had
-  all 22 frames accepted by the GPU path (`submit=1`, `sw=0`, `parse_err=0`,
-  28..695 quads/frame, 496..695 on gameplay frames), but visual parity and DSi
-  frame rate remain to be measured.
+- **Visual grid note (2026-12-25):** an apparent 16-pixel dark grid seen in
+  upscaled previews of the 3D gameplay capture was investigated pixel-by-pixel
+  in the raw 272x448 screenshot and does not exist in the framebuffer (the
+  pattern came from nearest-neighbour preview rescaling; modulo 4/8/16 local
+  luminance ratios are flat). No renderer grid bug was found.
 
 ## Host tests
 

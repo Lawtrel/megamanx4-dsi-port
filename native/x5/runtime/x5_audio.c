@@ -519,6 +519,8 @@ void x5_audio_stats(X5AudioStats *out) {
     out->music_starts = x5_music_starts;
     out->last_track = x5_music ? x5_music->track : -1;
     out->output_frames = x5_audio_clock;
+    out->sfx_loads = x5_sfx_cache_loads();
+    out->sfx_active = x5_sfx_active_count();
 }
 
 /* --------------------------------------------------- weak audio hooks ---- */

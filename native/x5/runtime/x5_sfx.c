@@ -32,7 +32,7 @@ typedef struct {
     uint32_t samples;
     uint32_t loop_start;
     uint32_t age;
-    uint32_t pins;
+    uint32_t pins;      /* active ARM7 voices still reading this buffer */
     uint32_t pend_pins; /* released pins waiting for ARM7 command latency */
     uint32_t pend_tick;
     int16_t bank;       /* -1 unused */
@@ -167,8 +167,11 @@ static uint32_t align32(uint32_t v) { return (v + 31u) & ~31u; }
 static void release_hw(unsigned h) {
     int owner = hw_owner[h];
     int ci = hw_cache[h];
+    /* The ARM7 backend is asynchronous in the X5 runtime (the game thread
+     * runs with IRQ masked, so soundSynchronize() cannot be used here).
+     * Keep the pin held for two frame ticks -- far longer than the ARM7
+     * command-queue latency -- before the slot may be reused. */
     if (ci >= 0 && cache[ci].used && cache[ci].pins) {
-        cache[ci].pins--;
         cache[ci].pend_pins++;
         cache[ci].pend_tick = sfx_ticks + 2u;
     }

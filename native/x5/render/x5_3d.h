@@ -11,6 +11,7 @@
 #define X5_3D_H
 
 #include <stdint.h>
+#include "x5_gpu_stats.h"
 
 #ifndef X5_GPU_3D
 #if defined(__NDS__) && !defined(X5_GPU_HOST_TEST)
@@ -61,18 +62,7 @@ void x5_3d_cache_invalidate_all(void);
 int x5_3d_video_leave(void);
 int x5_3d_video_is_3d(void);
 
-/* Optional counters for tracing/tests. */
-typedef struct {
-    uint32_t frames;
-    uint32_t fallback_frames;
-    uint32_t quads;
-    uint32_t upload_runs;
-    uint32_t upload_bytes;
-    uint32_t upload_waits;
-    uint32_t upload_late;
-    uint32_t cache_hits;
-    uint32_t cache_misses;
-} X5Gpu3dStats;
+/* Optional counters for diagnostics/tests (see x5_gpu_stats.h). */
 void x5_3d_get_stats(X5Gpu3dStats *out);
 
 #ifdef __cplusplus

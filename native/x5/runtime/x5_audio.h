@@ -17,6 +17,7 @@
  */
 #include <stdint.h>
 #include <stddef.h>
+#include "x5_audio_stats.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -41,15 +42,7 @@ void x5_audio_cd_mix(const uint8_t vol[4]);
 int x5_audio_cd_music_active(void);
 uint32_t x5_audio_cd_position(void);
 
-/* Statistics/diagnostics (optional for tests/logging). */
-typedef struct {
-    uint32_t vab_opens, vab_closes, body_bytes;
-    uint32_t key_ons, key_offs, sep_plays;
-    uint32_t music_starts, music_underruns;
-    int32_t last_track, last_error;
-    uint32_t output_frames;
-    uint32_t active_voices;
-} X5AudioStats;
+/* Statistics/diagnostics (see x5_audio_stats.h). */
 void x5_audio_stats(X5AudioStats *out);
 
 #ifdef X5_AUDIO_HOST_TEST

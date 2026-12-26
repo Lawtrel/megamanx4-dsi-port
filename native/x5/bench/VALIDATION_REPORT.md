@@ -396,3 +396,54 @@ Builds temporários em `build/tmp/`: `x5_auto.nds`, `x5_keeppush.nds`, `x5_val_t
 
 Limpeza: `melonDS.toml` original restaurado do backup; arquivos `.nds`/`.png`
 temporários do Windows removidos (mantidos apenas os `.nds` finais do usuário).
+
+
+---
+
+## Adendo 2026-12-26 — reestruturação standalone (renderer X4 + diag)
+
+Objeto: ROM standalone refechado de `build/native/x5-runtime/x5.nds`
+(436.567.040 B, SHA-256
+`84d508fc35247dd45b367540c2f513717f8652ade95ffb3dd7d7f9b4f0c9966a`),
+87 arquivos NitroFS, sem `--diag`/trace/auto-input. Template melonDS
+usado: `tpl_jit_backup.toml` (cópia restaurada como
+`melonDS.toml.dsi_working_hle`; o template anterior de 3.046 B travava o
+boot em DSi — faltavam paths absolutos de BIOS/NAND e `FullBIOSBoot`).
+
+Resultados:
+
+- **Testes host**: `run_3d_tests.sh`, `run_host_tests.sh` e
+  `run_tests.sh` verdes, incluindo o novo `test_x5_diag_host` e o teste
+  Unicorn de vsync.
+- **Painel diag (`--diag`)**: tela inferior legível no melonDS
+  (FPS/frames divididos, GPU com `FB 0` no título, áudio, memória/OVL e
+  crash); refresh a cada 15 frames, só linhas alteradas. No título,
+  build diag congelou em 1996 frames — mesmo ponto em que o build final
+  sem auto-input já havia avançado para a fase.
+- **Regressão encontrada e corrigida**: o contrato síncrono estilo X4
+  (`soundSynchronize()` no backend ARM7) congelava o jogo na tela READY
+  no primeiro SFX (diag: frames parados em 4345, `KEY 0`, música tr=2 já
+  tocando). A thread do jogo X5 roda em SVC com IRQ mascarada, então o
+  ack IRQ do FIFO nunca chega. Correção: backend assíncrono +
+  liberação deferida de pins do cache SFX por 2 ticks
+  (`x5_arm7_audio.c`/`x5_sfx.c`). Builds de teste sem sync e o build
+  final corrigido avançam (frames 4945 → 7285 → 12293, `KEY`/`SPU`
+  ativos) e saem do READY.
+- **ROM final (melonDS DSi HLE, LimitFPS=false)**: sem crash em 150 s —
+  título → load de fase → READY → gameplay demo (X na fase inicial e,
+  depois, Zero em outra área) → transições/loops de atração. Capturas em
+  `final2_cap/` e `final2b_cap/` da coleta; build diag mostra
+  `MUS ON TR 2`, `VAB 39`, SFX ativos e `NENHUMA EXCECAO`.
+- **Artefato visual**: a suposta grade escura de 16 px nas capturas de
+  gameplay não existe nos pixels brutos do framebuffer (análise módulo
+  4/8/16 sem escurecimento periódico); era reescalonamento da
+  pré-visualização ampliada.
+- **Crash `c=11` (`func_80056458`)**: reproduz apenas nos saltos diretos
+  `(c,d)` do sweep, que bypassam `load_stage` e o callback CD
+  (`func_80014A30`) que preenche os ponteiros de buffer do scratchpad
+  (`D_1F800028/30`). Não reproduz no fluxo real (READY→gameplay). O
+  `InitGeom` do PSY-Q só inicializa o GTE e não é a origem desses
+  ponteiros; nenhuma mudança foi feita ali.
+- **Limitações restantes**: FPS real só no DSi físico (no melonDS o
+  título `[n/60]` é velocidade do emulador, não do jogo); save FAT com
+  SD não testado; filmes pulados pelo HLE; integração X4→X5 pendente.
