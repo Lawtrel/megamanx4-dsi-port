@@ -21,6 +21,7 @@
 #include <maxmod9.h>
 #include <calico/nds/nitrorom.h>
 #include "x5_arm7_audio.h"
+#include "x5_psx.h"
 #endif
 #ifdef X5_TRACE_STATE
 #define X5_AUD_DBG(...) iprintf(__VA_ARGS__)
@@ -477,7 +478,7 @@ void x5_audio_init(void) {
         x5_mm_ready = 1;
     }
 #endif
-    x5_nr = nitroromGetSelf();
+    x5_nr = x5_nitrorom_self();
     {
         static int x5_arm7_ready;
         if (!x5_arm7_ready) {

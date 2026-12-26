@@ -7,6 +7,7 @@
 #else
 #include <nds.h>
 #include <calico/nds/nitrorom.h>
+#include "x5_psx.h"
 extern int iprintf(const char *, ...);
 /* The ARM7 sound driver reads PCM via DMA; keep the cache in the first 4 MiB
  * shared RAM (runtime BSS at 0x020xxxxx), not in DSi extended RAM above
@@ -62,7 +63,7 @@ static uint8_t hw_started[X5_SFX_HW];
 
 #if !defined(X5_SFX_HOST)
 static int device_resolve(const char *name, uint32_t *size) {
-    NitroRom *nr = nitroromGetSelf();
+    NitroRom *nr = x5_nitrorom_self();
     if (!nr || !name || !size) return -1;
     int id = nitroromResolvePath(nr, NITROROM_ROOT_DIR, name);
     if (id < 0 || id >= (int)NITROROM_ROOT_DIR) return -1;
@@ -70,7 +71,7 @@ static int device_resolve(const char *name, uint32_t *size) {
     return id;
 }
 static int device_read(int id, uint32_t offset, void *dst, uint32_t len) {
-    NitroRom *nr = nitroromGetSelf();
+    NitroRom *nr = x5_nitrorom_self();
     if (!nr || id < 0) return 0;
     return nitroromReadFile(nr, (u16)id, offset, dst, len) ? 1 : 0;
 }

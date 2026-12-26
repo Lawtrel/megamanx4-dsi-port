@@ -10,8 +10,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <calico/nds/nitrorom.h>
-#ifdef X5_SAVE_FAT
+#include <calico/nds/env.h>
+#include <calico/nds/ntrcard.h>
 #include <fat.h>
+#ifdef X5_SAVE_FAT
 #include <sys/stat.h>
 #endif
 
@@ -59,6 +61,13 @@ extern volatile uint8_t D_800D1F28[];
 #define X5_FILE_COUNT       (3u + X5_OVL_COUNT)
 
 static NitroRom *g_nr;
+static NitroRom g_nr_obj;
+static int g_nr_failed;
+/* Diagnostics for the failure screen (hardware boot-source reporting). */
+static int g_nr_boot_src = -1;
+static int g_nr_argv_state; /* 0 none, 1 header but no argv0, 2 has argv0 */
+static int g_nr_fat_tried, g_nr_fat_ok;
+static int g_nr_card_tried, g_nr_card_open_ok, g_nr_card_table_ok;
 static int g_file_id[X5_FILE_COUNT];
 static uint32_t g_ovl_cache_size[X5_OVL_COUNT];
 static int32_t g_ovl_cache_off[X5_OVL_COUNT];
@@ -66,6 +75,88 @@ static uint8_t g_ovl_loaded[X5_OVL_COUNT];
 static int32_t g_ovl_last_idx = -1;
 static uint32_t g_ovl_last_dest;
 static uint32_t g_ovl_loads;
+
+/* --- NitroFS self-access with hardware fallbacks -------------------------
+ * nitroromGetSelf() picks exactly one mechanism: stdio open(argv[0]) when
+ * the launcher passed argv, otherwise ntrcard when boot_src == Card. On
+ * real hardware both can fail where the emulator succeeds: flashcart
+ * launchers pass argv[0] (an SD path) but no FAT/libdvm driver is mounted
+ * yet, and some cart kernels leave the card in a state ntrcardOpen()
+ * rejects. Try, in order: the plain call; our own card open when booted
+ * from Slot-1; FAT init + retry when argv[0] exists. The result is cached
+ * for every other runtime user (CD blobs, audio, SFX). */
+static bool x5_card_read(void *user, u32 offset, void *buf, u32 size) {
+    (void)user;
+    return ntrcardRomRead(-1, offset, buf, size);
+}
+
+static void x5_card_close(void *user) {
+    (void)user;
+    ntrcardClose();
+}
+
+static const NitroRomIface x5_card_iface = { x5_card_read, x5_card_close };
+
+NitroRom *x5_nitrorom_self(void) {
+    EnvNdsHeader *hdr;
+    EnvNdsArgvHeader *ah;
+
+    if (g_nr) return g_nr;
+    if (g_nr_failed) return NULL;
+
+    g_nr = nitroromGetSelf();
+    if (g_nr) return g_nr;
+
+    g_nr_boot_src = (int)g_envBootParam->boot_src;
+    ah = g_envNdsArgvHeader;
+    if (ah->magic == ENV_NDS_ARGV_MAGIC && ah->argc > 0 && ah->argv &&
+        ah->argv[0] && ah->argv[0][0])
+        g_nr_argv_state = 2;
+    else if (ah->magic == ENV_NDS_ARGV_MAGIC)
+        g_nr_argv_state = 1;
+
+    /* Booted from a Slot-1 card: open the card ourselves and parse the
+     * FNT/FAT from the application header copy. This bypasses the argv
+     * branch of nitroromGetSelf() entirely. */
+    if (g_nr_boot_src == (int)EnvBootSrc_Card) {
+        g_nr_card_tried = 1;
+        if (ntrcardOpen()) {
+            NitroRomParams prm;
+            hdr = g_envAppNdsHeader;
+            memset(&prm, 0, sizeof(prm));
+            prm.fat_offset = hdr->fat_rom_offset;
+            prm.fat_sz = hdr->fat_size;
+            prm.fnt_offset = hdr->fnt_rom_offset;
+            prm.fnt_sz = hdr->fnt_size;
+            prm.img_offset = 0;
+            if (nitroromOpen(&g_nr_obj, &prm, &x5_card_iface, NULL)) {
+                g_nr_card_open_ok = 1;
+                if (nitroromResolvePath(&g_nr_obj, NITROROM_ROOT_DIR,
+                                        "main.bin") >= 0) {
+                    g_nr_card_table_ok = 1;
+                    g_nr = &g_nr_obj;
+                    return g_nr;
+                }
+                nitroromClose(&g_nr_obj);
+            }
+            ntrcardClose();
+        }
+    }
+
+    /* Launcher passed argv[0] (typically an SD path): mount FAT/DLDI so
+     * the stdio open inside nitroromGetSelf() can find the ROM file. */
+    if (g_nr_argv_state == 2) {
+        g_nr_fat_tried = 1;
+        g_nr_fat_ok = fatInitDefault() ? 1 : 0;
+        if (g_nr_fat_ok) {
+            g_nr = nitroromGetSelf();
+            if (g_nr) return g_nr;
+        }
+    }
+
+    g_nr_failed = 1;
+    return NULL;
+}
 
 void x5_overlay_info(int32_t *last_idx, uint32_t *last_dest,
                      uint32_t *loads) {
@@ -412,9 +503,30 @@ int x5_runtime_entry(void) {
     setCpuClock(true);
     X5_LOG("DSi=1 clk=%lu\n", (unsigned long)REG_SCFG_CLK);
 
-    g_nr = nitroromGetSelf();
+    g_nr = x5_nitrorom_self();
     if (!g_nr) {
-        x5_runtime_fail("nitroromGetSelf falhou");
+        char detail[256];
+        EnvNdsArgvHeader *ah = g_envNdsArgvHeader;
+        const char *a0 = (g_nr_argv_state == 2 && ah->argv && ah->argv[0])
+                             ? ah->argv[0]
+                             : "(sem argv)";
+        snprintf(detail, sizeof(detail),
+                 "nitroromGetSelf falhou\n"
+                 "boot_src=%d (1=Slot1 4=RAM)\n"
+                 "argv=%d fat=%d/%d card=%d/%d/%d\n"
+                 "header fat=%08lx/%lx fnt=%08lx/%lx\n"
+                 "unit=%d cap=%d argv0=%.48s",
+                 g_nr_boot_src, g_nr_argv_state,
+                 g_nr_fat_tried, g_nr_fat_ok,
+                 g_nr_card_tried, g_nr_card_open_ok, g_nr_card_table_ok,
+                 (unsigned long)g_envAppNdsHeader->fat_rom_offset,
+                 (unsigned long)g_envAppNdsHeader->fat_size,
+                 (unsigned long)g_envAppNdsHeader->fnt_rom_offset,
+                 (unsigned long)g_envAppNdsHeader->fnt_size,
+                 (int)g_envAppNdsHeader->unitcode,
+                 (int)g_envAppNdsHeader->device_capacity, a0);
+        x5_fail_screen("X5 FALHA", detail);
+        x5_halt_forever();
     }
     X5_LOG("nitroFS ok\n");
 

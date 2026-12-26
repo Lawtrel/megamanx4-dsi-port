@@ -70,6 +70,13 @@ uintptr_t x5_cd_callback_get(void);
  * in x5_frame.c used by host tests). */
 void x5_call_on_cb_stack(uintptr_t fn);
 
+/* Cached NitroFS self-access with hardware fallbacks (see x5_main.c):
+ * plain nitroromGetSelf(), then Slot-1 card open via ntrcard when booted
+ * from card, then FAT init + retry when the launcher passed argv[0].
+ * Returns NULL only when every mechanism failed. */
+struct NitroRom;
+struct NitroRom *x5_nitrorom_self(void);
+
 #ifdef __cplusplus
 }
 #endif
