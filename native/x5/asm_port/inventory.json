@@ -1,0 +1,1865 @@
+{
+  "schema": 1,
+  "generated_by": "native/x5/asm_port/gen_inventory.py",
+  "reference": "referencias/mmx5-decomp",
+  "source_root": "referencias/mmx5-decomp/asm/us",
+  "required_services_file": "build/native/x5-gamecore/required_services.txt",
+  "scope": {
+    "rule": "asm-only game code: main game_*.s + 5CA08.s, rockx5 ovl*/ and nonmatchings/; LIB*, libgap*, 5C844.s, game_8005894C.s (__start), game_8006A2D4.s (SYS_OBJ/LoadImage2/...) and data labels excluded"
+  },
+  "summary": {
+    "total": 71,
+    "main": 27,
+    "overlays": 44,
+    "required_services": 15,
+    "by_priority": {
+      "P3": 4,
+      "P0": 15,
+      "P1": 10,
+      "P2": 42
+    },
+    "ported": 66
+  },
+  "functions": [
+    {
+      "name": "func_80013348",
+      "ps1_addr": "0x80013348",
+      "ps1_addr_int": 2147562312,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80013348.s",
+      "asm_us_file": "main/game_80013348.s",
+      "size": 32,
+      "size_hex": "0x20",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P3",
+      "priority_reason": "PS1 stack-switch helper (writes  via D_800D50D8); no C/data refs",
+      "port_status": "planned",
+      "port_file": null,
+      "port_test": null
+    },
+    {
+      "name": "func_8001336C",
+      "ps1_addr": "0x8001336C",
+      "ps1_addr_int": 2147562348,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80013348.s",
+      "asm_us_file": "main/game_80013348.s",
+      "size": 24,
+      "size_hex": "0x18",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P3",
+      "priority_reason": "PS1 stack-switch helper (restores  via D_800D50D8); no C/data refs",
+      "port_status": "planned",
+      "port_file": null,
+      "port_test": null
+    },
+    {
+      "name": "func_8001344C",
+      "ps1_addr": "0x8001344C",
+      "ps1_addr_int": 2147562572,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_8001344C.s",
+      "asm_us_file": "main/game_8001344C.s",
+      "size": 12,
+      "size_hex": "0xC",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P3",
+      "priority_reason": "PS1 break trap stub (break 1,6); no C/data refs",
+      "port_status": "planned",
+      "port_file": null,
+      "port_test": null
+    },
+    {
+      "name": "func_80016850",
+      "ps1_addr": "0x80016850",
+      "ps1_addr_int": 2147575888,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80016850.s",
+      "asm_us_file": "main/game_80016850.s",
+      "size": 372,
+      "size_hex": "0x174",
+      "required_service": true,
+      "required_service_name": "func_80016850",
+      "c_refs": [
+        "src/main/sound/play_sound.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80016850.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80016E78",
+      "ps1_addr": "0x80016E78",
+      "ps1_addr_int": 2147577464,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80016E78.s",
+      "asm_us_file": "main/game_80016E78.s",
+      "size": 880,
+      "size_hex": "0x370",
+      "required_service": true,
+      "required_service_name": "func_80016E78",
+      "c_refs": [
+        "src/main/func_800176DC.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80016E78.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80018AEC",
+      "ps1_addr": "0x80018AEC",
+      "ps1_addr_int": 2147584748,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80018AEC.s",
+      "asm_us_file": "main/game_80018AEC.s",
+      "size": 996,
+      "size_hex": "0x3E4",
+      "required_service": true,
+      "required_service_name": "func_80018AEC",
+      "c_refs": [
+        "src/main/func_80018400.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80018AEC.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80019130",
+      "ps1_addr": "0x80019130",
+      "ps1_addr_int": 2147586352,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80019130.s",
+      "asm_us_file": "main/game_80019130.s",
+      "size": 2724,
+      "size_hex": "0xAA4",
+      "required_service": true,
+      "required_service_name": "func_80019130",
+      "c_refs": [
+        "src/main/func_80018400.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80019130.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80020BF4",
+      "ps1_addr": "0x80020BF4",
+      "ps1_addr_int": 2147617780,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80020BF4.s",
+      "asm_us_file": "main/game_80020BF4.s",
+      "size": 128,
+      "size_hex": "0x80",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "g_playthrough_state_handlers"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "g_playthrough_state_handlers[11]: boots first stage via load_stage",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80020BF4.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80026570",
+      "ps1_addr": "0x80026570",
+      "ps1_addr_int": 2147640688,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80026570.s",
+      "asm_us_file": "main/game_80026570.s",
+      "size": 356,
+      "size_hex": "0x164",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [
+        "src/main/func_800266D4.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P2",
+      "priority_reason": "1 C refs",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80026570.c",
+      "port_test": "tests/validation.md"
+    },
+    {
+      "name": "func_80026CAC",
+      "ps1_addr": "0x80026CAC",
+      "ps1_addr_int": 2147642540,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80026CAC.s",
+      "asm_us_file": "main/game_80026CAC.s",
+      "size": 1140,
+      "size_hex": "0x474",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [
+        "src/main/func_80027370.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P2",
+      "priority_reason": "1 C refs",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80026CAC.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002C938",
+      "ps1_addr": "0x8002C938",
+      "ps1_addr_int": 2147666232,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_8002C938.s",
+      "asm_us_file": "main/game_8002C938.s",
+      "size": 216,
+      "size_hex": "0xD8",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [
+        "src/main/func_8005446C.c",
+        "src/rockx5/ovl01/func_800F6110_ovl01.c",
+        "src/rockx5/ovl01/func_800F6DF4_ovl01.c",
+        "src/rockx5/ovl01/func_800F6EE8_ovl01.c",
+        "src/rockx5/ovl01/func_800F6FA4_ovl01.c",
+        "src/rockx5/ovl04/800EF390.c",
+        "src/rockx5/ovl04/800EF7EC.c",
+        "src/rockx5/ovl04/800EF908.c",
+        "src/rockx5/ovl04/800EFC34.c",
+        "src/rockx5/ovl04/800F96C4.c",
+        "src/rockx5/ovl04/800FDD58.c",
+        "src/rockx5/ovl04/func_800FD484_ovl04.c",
+        "src/rockx5/ovl09/func_800F36A8_ovl09.c",
+        "src/rockx5/ovl09/func_800F8DFC_ovl09.c",
+        "src/rockx5/ovl10/func_800F1BD4_ovl10.c",
+        "src/rockx5/ovl26/800F4714.c",
+        "src/rockx5/ovl26/800F55E0.c",
+        "src/rockx5/ovl27/func_800FAD04_ovl27.c",
+        "src/rockx5/ovl28/func_800F8BC0_ovl28.c",
+        "src/rockx5/ovl35/func_800FBBB4_ovl35.c",
+        "src/rockx5/ovl38/func_800FCAE0_ovl38.c",
+        "src/rockx5/ovl38/func_800FCC24_ovl38.c",
+        "src/shared/func_800EF5A0_ovl09.c",
+        "src/shared/func_800F01AC_ovl00.c",
+        "src/shared/func_800F1544_ovl04.c",
+        "src/shared/func_800F2AB4_ovl02.c",
+        "src/shared/func_800F2CE4_ovl00.c",
+        "src/shared/func_800F35F0_ovl03.c",
+        "src/shared/func_800F493C_ovl10.c",
+        "src/shared/func_800F5940_ovl03.c",
+        "src/shared/func_800F7640_ovl03.c"
+      ],
+      "c_ref_count": 31,
+      "data_tables": [
+        "D_80072E8C"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_80072E8C; 31 C refs",
+      "port_status": "ported",
+      "port_file": "ports/main/func_8002C938.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002CA10",
+      "ps1_addr": "0x8002CA10",
+      "ps1_addr_int": 2147666448,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_8002C938.s",
+      "asm_us_file": "main/game_8002C938.s",
+      "size": 504,
+      "size_hex": "0x1F8",
+      "required_service": true,
+      "required_service_name": "func_8002CA10",
+      "c_refs": [
+        "src/rockx5/ovl04/func_800F80CC_ovl04.c",
+        "src/rockx5/ovl18/800F6A94.c",
+        "src/shared/func_800F3948_ovl10.c",
+        "src/shared/func_800F3C90_ovl10.c"
+      ],
+      "c_ref_count": 4,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_8002CA10.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002F460",
+      "ps1_addr": "0x8002F460",
+      "ps1_addr_int": 2147677280,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_8002F460.s",
+      "asm_us_file": "main/game_8002F460.s",
+      "size": 1180,
+      "size_hex": "0x49C",
+      "required_service": true,
+      "required_service_name": "func_8002F460",
+      "c_refs": [
+        "src/main/func_80049608.c",
+        "src/shared/func_800493F0.c"
+      ],
+      "c_ref_count": 2,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_8002F460.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8002FCC8",
+      "ps1_addr": "0x8002FCC8",
+      "ps1_addr_int": 2147679432,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_8002FCC8.s",
+      "asm_us_file": "main/game_8002FCC8.s",
+      "size": 484,
+      "size_hex": "0x1E4",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [
+        "src/main/func_8002FB58.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P2",
+      "priority_reason": "1 C refs",
+      "port_status": "ported",
+      "port_file": "ports/main/func_8002FCC8.c",
+      "port_test": "tests/validation.md"
+    },
+    {
+      "name": "func_80032844",
+      "ps1_addr": "0x80032844",
+      "ps1_addr_int": 2147690564,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80032844.s",
+      "asm_us_file": "main/game_80032844.s",
+      "size": 456,
+      "size_hex": "0x1C8",
+      "required_service": true,
+      "required_service_name": "func_80032844",
+      "c_refs": [
+        "src/main/func_8003240C.c",
+        "src/main/func_800326BC.c"
+      ],
+      "c_ref_count": 2,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80032844.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800336D4",
+      "ps1_addr": "0x800336D4",
+      "ps1_addr_int": 2147694292,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_800336D4.s",
+      "asm_us_file": "main/game_800336D4.s",
+      "size": 976,
+      "size_hex": "0x3D0",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800733A4"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "live handler table D_800733A4[0]",
+      "port_status": "ported",
+      "port_file": "ports/main/func_800336D4.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80033AA4",
+      "ps1_addr": "0x80033AA4",
+      "ps1_addr_int": 2147695268,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_800336D4.s",
+      "asm_us_file": "main/game_800336D4.s",
+      "size": 880,
+      "size_hex": "0x370",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800733A4"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "live handler table D_800733A4[1]",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80033AA4.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80033E14",
+      "ps1_addr": "0x80033E14",
+      "ps1_addr_int": 2147696148,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_800336D4.s",
+      "asm_us_file": "main/game_800336D4.s",
+      "size": 812,
+      "size_hex": "0x32C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800733A4"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "live handler table D_800733A4[2]",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80033E14.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80037E14",
+      "ps1_addr": "0x80037E14",
+      "ps1_addr_int": 2147712532,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80037E14.s",
+      "asm_us_file": "main/game_80037E14.s",
+      "size": 500,
+      "size_hex": "0x1F4",
+      "required_service": true,
+      "required_service_name": "func_80037E14",
+      "c_refs": [
+        "src/main/func_80038488.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80037E14.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80038008",
+      "ps1_addr": "0x80038008",
+      "ps1_addr_int": 2147713032,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80037E14.s",
+      "asm_us_file": "main/game_80037E14.s",
+      "size": 436,
+      "size_hex": "0x1B4",
+      "required_service": true,
+      "required_service_name": "func_80038008",
+      "c_refs": [
+        "src/main/func_800381BC.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80038008.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8003EA98",
+      "ps1_addr": "0x8003EA98",
+      "ps1_addr_int": 2147740312,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_8003EA98.s",
+      "asm_us_file": "main/game_8003EA98.s",
+      "size": 360,
+      "size_hex": "0x168",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [
+        "src/main/func_8003E85C.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P2",
+      "priority_reason": "1 C refs",
+      "port_status": "ported",
+      "port_file": "ports/main/func_8003EA98.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80042494",
+      "ps1_addr": "0x80042494",
+      "ps1_addr_int": 2147755156,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80042494.s",
+      "asm_us_file": "main/game_80042494.s",
+      "size": 732,
+      "size_hex": "0x2DC",
+      "required_service": true,
+      "required_service_name": "func_80042494",
+      "c_refs": [
+        "src/main/80041EF8.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80042494.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80046608",
+      "ps1_addr": "0x80046608",
+      "ps1_addr_int": 2147771912,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80046608.s",
+      "asm_us_file": "main/game_80046608.s",
+      "size": 448,
+      "size_hex": "0x1C0",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_80076F98"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "live handler table D_80076F98[0]",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80046608.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800535C8",
+      "ps1_addr": "0x800535C8",
+      "ps1_addr_int": 2147825096,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_800535C8.s",
+      "asm_us_file": "main/game_800535C8.s",
+      "size": 708,
+      "size_hex": "0x2C4",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_8007C234"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "live handler table D_8007C234[0]",
+      "port_status": "ported",
+      "port_file": "ports/main/func_800535C8.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_80054610",
+      "ps1_addr": "0x80054610",
+      "ps1_addr_int": 2147829264,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_80054610.s",
+      "asm_us_file": "main/game_80054610.s",
+      "size": 328,
+      "size_hex": "0x148",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_8007C340"
+      ],
+      "data_table_files": [
+        "asm/us/main/data/602B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "live handler table D_8007C340[0]",
+      "port_status": "ported",
+      "port_file": "ports/main/func_80054610.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800549E8",
+      "ps1_addr": "0x800549E8",
+      "ps1_addr_int": 2147830248,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/game_800549E8.s",
+      "asm_us_file": "main/game_800549E8.s",
+      "size": 372,
+      "size_hex": "0x174",
+      "required_service": true,
+      "required_service_name": "func_800549E8",
+      "c_refs": [
+        "src/main/80054C00.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/main/func_800549E8.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_8006C210",
+      "ps1_addr": "0x8006C210",
+      "ps1_addr_int": 2147926544,
+      "module": "main",
+      "overlay": null,
+      "asm_file": "referencias/mmx5-decomp/asm/us/main/5CA08.s",
+      "asm_us_file": "main/5CA08.s",
+      "size": 12,
+      "size_hex": "0xC",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P3",
+      "priority_reason": "PS1 BIOS jump stub (jr  with =0xB0); no C/data refs",
+      "port_status": "planned",
+      "port_file": null,
+      "port_test": null
+    },
+    {
+      "name": "func_800F15AC_ovl00",
+      "ps1_addr": "0x800F15AC",
+      "ps1_addr_int": 2148472236,
+      "module": "ovl00",
+      "overlay": 0,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl00/ovl00_800F15AC.s",
+      "asm_us_file": "rockx5/ovl00/ovl00_800F15AC.s",
+      "size": 284,
+      "size_hex": "0x11C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FA60C_ovl00"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl00/C08C.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "first-stage (ovl00) live object table member",
+      "port_status": "ported",
+      "port_file": "ports/ovl00/ovl00_800F15AC.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F56D8_ovl00",
+      "ps1_addr": "0x800F56D8",
+      "ps1_addr_int": 2148488920,
+      "module": "ovl00",
+      "overlay": 0,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl00/ovl00_800F56D8.s",
+      "asm_us_file": "rockx5/ovl00/ovl00_800F56D8.s",
+      "size": 436,
+      "size_hex": "0x1B4",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FB28C_ovl00"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl00/C08C.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "first-stage (ovl00) live object table member",
+      "port_status": "ported",
+      "port_file": "ports/ovl00/func_800F56D8_ovl00.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7C7C_ovl00",
+      "ps1_addr": "0x800F7C7C",
+      "ps1_addr_int": 2148498556,
+      "module": "ovl00",
+      "overlay": 0,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl00/ovl00_800F7C7C.s",
+      "asm_us_file": "rockx5/ovl00/ovl00_800F7C7C.s",
+      "size": 356,
+      "size_hex": "0x164",
+      "required_service": true,
+      "required_service_name": "func_800F7C7C_ovl00",
+      "c_refs": [
+        "src/rockx5/ovl00/func_800F9FC0_ovl00.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/ovl00/func_800F7C7C_ovl00.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF424_ovl01",
+      "ps1_addr": "0x800EF424",
+      "ps1_addr_int": 2148463652,
+      "module": "ovl01",
+      "overlay": 1,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl01/ovl01_800EF424.s",
+      "asm_us_file": "rockx5/ovl01/ovl01_800EF424.s",
+      "size": 172,
+      "size_hex": "0xAC",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FBFBC_ovl01"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl01/1A9B8.data.s"
+      ],
+      "priority": "P1",
+      "priority_reason": "stage ovl01 live object table member",
+      "port_status": "ported",
+      "port_file": "ports/ovl01/func_800EF424_ovl01.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F71E8_ovl01",
+      "ps1_addr": "0x800F71E8",
+      "ps1_addr_int": 2148495848,
+      "module": "ovl01",
+      "overlay": 1,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl01/ovl01_800F71E8.s",
+      "asm_us_file": "rockx5/ovl01/ovl01_800F71E8.s",
+      "size": 80,
+      "size_hex": "0x50",
+      "required_service": true,
+      "required_service_name": "func_800F71E8_ovl01",
+      "c_refs": [
+        "src/rockx5/ovl01/800F5298.c"
+      ],
+      "c_ref_count": 1,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/ovl01/ovl01_800F71E8.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F26AC_ovl03",
+      "ps1_addr": "0x800F26AC",
+      "ps1_addr_int": 2148476588,
+      "module": "ovl03",
+      "overlay": 3,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl03/ovl03_800F26AC.s",
+      "asm_us_file": "rockx5/ovl03/ovl03_800F26AC.s",
+      "size": 384,
+      "size_hex": "0x180",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F9DDC_ovl03"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl03/2D058.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F9DDC_ovl03; overlay 03",
+      "port_status": "ported",
+      "port_file": "ports/ovl03/func_800F26AC_ovl03.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F31A0_ovl03",
+      "ps1_addr": "0x800F31A0",
+      "ps1_addr_int": 2148479392,
+      "module": "ovl03",
+      "overlay": 3,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl03/ovl03_800F31A0.s",
+      "asm_us_file": "rockx5/ovl03/ovl03_800F31A0.s",
+      "size": 628,
+      "size_hex": "0x274",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FA0EC_ovl03"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl03/2D058.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FA0EC_ovl03; overlay 03",
+      "port_status": "ported",
+      "port_file": "ports/ovl03/func_800F31A0_ovl03.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F5E58_ovl03",
+      "ps1_addr": "0x800F5E58",
+      "ps1_addr_int": 2148490840,
+      "module": "ovl03",
+      "overlay": 3,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl03/ovl03_800F5E58.s",
+      "asm_us_file": "rockx5/ovl03/ovl03_800F5E58.s",
+      "size": 776,
+      "size_hex": "0x308",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FA1E8_ovl03"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl03/2D058.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FA1E8_ovl03; overlay 03",
+      "port_status": "ported",
+      "port_file": "ports/ovl03/func_800F5E58_ovl03.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEA20_ovl06",
+      "ps1_addr": "0x800EEA20",
+      "ps1_addr_int": 2148461088,
+      "module": "ovl06",
+      "overlay": 6,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl06/ovl06_800EEA20.s",
+      "asm_us_file": "rockx5/ovl06/ovl06_800EEA20.s",
+      "size": 368,
+      "size_hex": "0x170",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FDE90_ovl06",
+        "D_800FEDC0_ovl06"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl06/59704.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FDE90_ovl06; overlay 06",
+      "port_status": "ported",
+      "port_file": "ports/ovl06/func_800EEA20_ovl06.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEC50_ovl07",
+      "ps1_addr": "0x800EEC50",
+      "ps1_addr_int": 2148461648,
+      "module": "ovl07",
+      "overlay": 7,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl07/ovl07_800EEC50.s",
+      "asm_us_file": "rockx5/ovl07/ovl07_800EEC50.s",
+      "size": 532,
+      "size_hex": "0x214",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_80100860_ovl07"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl07/6C9B8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_80100860_ovl07; overlay 07",
+      "port_status": "ported",
+      "port_file": "ports/ovl07/func_800EEC50_ovl07.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEF88_ovl07",
+      "ps1_addr": "0x800EEF88",
+      "ps1_addr_int": 2148462472,
+      "module": "ovl07",
+      "overlay": 7,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl07/ovl07_800EEF88.s",
+      "asm_us_file": "rockx5/ovl07/ovl07_800EEF88.s",
+      "size": 448,
+      "size_hex": "0x1C0",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_80100864_ovl07",
+        "D_80100B68_ovl07",
+        "D_80100D3C_ovl07"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl07/6C9B8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_80100864_ovl07; overlay 07",
+      "port_status": "ported",
+      "port_file": "ports/ovl07/func_800EEF88_ovl07.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FD530_ovl07",
+      "ps1_addr": "0x800FD530",
+      "ps1_addr_int": 2148521264,
+      "module": "ovl07",
+      "overlay": 7,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl07/ovl07_800FD530.s",
+      "asm_us_file": "rockx5/ovl07/ovl07_800FD530.s",
+      "size": 380,
+      "size_hex": "0x17C",
+      "required_service": true,
+      "required_service_name": "func_800FD530_ovl07",
+      "c_refs": [
+        "src/rockx5/ovl34/800FE400.c",
+        "src/rockx5/ovl34/800FE8AC.c",
+        "src/shared/func_800FE04C_ovl07.c",
+        "src/shared/func_800FE2A4_ovl07.c",
+        "src/shared/func_800FE4F8_ovl07.c",
+        "src/shared/func_800FE74C_ovl07.c"
+      ],
+      "c_ref_count": 6,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/ovl07/func_800FD530_ovl07.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F1934_ovl08",
+      "ps1_addr": "0x800F1934",
+      "ps1_addr_int": 2148473140,
+      "module": "ovl08",
+      "overlay": 8,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl08/ovl08_800F1934.s",
+      "asm_us_file": "rockx5/ovl08/ovl08_800F1934.s",
+      "size": 580,
+      "size_hex": "0x244",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F3E68_ovl08"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl08/7376C.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F3E68_ovl08; overlay 08",
+      "port_status": "ported",
+      "port_file": "ports/ovl08/func_800F1934_ovl08.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF44C_ovl09",
+      "ps1_addr": "0x800EF44C",
+      "ps1_addr_int": 2148463692,
+      "module": "ovl09",
+      "overlay": 9,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl09/ovl09_800EF44C.s",
+      "asm_us_file": "rockx5/ovl09/ovl09_800EF44C.s",
+      "size": 192,
+      "size_hex": "0xC0",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FA788_ovl09"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl09/7F934.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FA788_ovl09; overlay 09",
+      "port_status": "ported",
+      "port_file": "ports/ovl09/func_800EF44C_ovl09.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F08E0_ovl09",
+      "ps1_addr": "0x800F08E0",
+      "ps1_addr_int": 2148468960,
+      "module": "ovl09",
+      "overlay": 9,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl09/ovl09_800F08E0.s",
+      "asm_us_file": "rockx5/ovl09/ovl09_800F08E0.s",
+      "size": 412,
+      "size_hex": "0x19C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FAAF8_ovl09"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl09/7F934.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FAAF8_ovl09; overlay 09",
+      "port_status": "ported",
+      "port_file": "ports/ovl09/func_800F08E0_ovl09.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F2234_ovl09",
+      "ps1_addr": "0x800F2234",
+      "ps1_addr_int": 2148475444,
+      "module": "ovl09",
+      "overlay": 9,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl09/ovl09_800F2234.s",
+      "asm_us_file": "rockx5/ovl09/ovl09_800F2234.s",
+      "size": 1388,
+      "size_hex": "0x56C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FAD94_ovl09"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl09/7F934.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FAD94_ovl09; overlay 09",
+      "port_status": "ported",
+      "port_file": "ports/ovl09/func_800F2234_ovl09.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F6FE0_ovl09",
+      "ps1_addr": "0x800F6FE0",
+      "ps1_addr_int": 2148495328,
+      "module": "ovl09",
+      "overlay": 9,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl09/ovl09_800F6FE0.s",
+      "asm_us_file": "rockx5/ovl09/ovl09_800F6FE0.s",
+      "size": 252,
+      "size_hex": "0xFC",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FB13C_ovl09"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl09/7F934.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FB13C_ovl09; overlay 09",
+      "port_status": "ported",
+      "port_file": "ports/ovl09/func_800F6FE0_ovl09.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7D28_ovl09",
+      "ps1_addr": "0x800F7D28",
+      "ps1_addr_int": 2148498728,
+      "module": "ovl09",
+      "overlay": 9,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl09/ovl09_800F7D28.s",
+      "asm_us_file": "rockx5/ovl09/ovl09_800F7D28.s",
+      "size": 280,
+      "size_hex": "0x118",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FB528_ovl09"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl09/7F934.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FB528_ovl09; overlay 09",
+      "port_status": "ported",
+      "port_file": "ports/ovl09/func_800F7D28_ovl09.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7FC4_ovl09",
+      "ps1_addr": "0x800F7FC4",
+      "ps1_addr_int": 2148499396,
+      "module": "ovl09",
+      "overlay": 9,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl09/ovl09_800F7FC4.s",
+      "asm_us_file": "rockx5/ovl09/ovl09_800F7FC4.s",
+      "size": 768,
+      "size_hex": "0x300",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FB504_ovl09"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl09/7F934.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FB504_ovl09; overlay 09",
+      "port_status": "ported",
+      "port_file": "ports/ovl09/func_800F7FC4_ovl09.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EFB68_ovl10",
+      "ps1_addr": "0x800EFB68",
+      "ps1_addr_int": 2148465512,
+      "module": "ovl10",
+      "overlay": 10,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl10/ovl10_800EFB68.s",
+      "asm_us_file": "rockx5/ovl10/ovl10_800EFB68.s",
+      "size": 240,
+      "size_hex": "0xF0",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FB37C_ovl10"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl10/8CEA8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FB37C_ovl10; overlay 10",
+      "port_status": "ported",
+      "port_file": "ports/ovl10/func_800EFB68_ovl10.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F02F0_ovl10",
+      "ps1_addr": "0x800F02F0",
+      "ps1_addr_int": 2148467440,
+      "module": "ovl10",
+      "overlay": 10,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl10/ovl10_800F02F0.s",
+      "asm_us_file": "rockx5/ovl10/ovl10_800F02F0.s",
+      "size": 128,
+      "size_hex": "0x80",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FB490_ovl10"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl10/8CEA8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FB490_ovl10; overlay 10",
+      "port_status": "ported",
+      "port_file": "ports/ovl10/func_800F02F0_ovl10.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F2EF0_ovl10",
+      "ps1_addr": "0x800F2EF0",
+      "ps1_addr_int": 2148478704,
+      "module": "ovl10",
+      "overlay": 10,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl10/ovl10_800F2EF0.s",
+      "asm_us_file": "rockx5/ovl10/ovl10_800F2EF0.s",
+      "size": 796,
+      "size_hex": "0x31C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FBE20_ovl10"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl10/8CEA8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FBE20_ovl10; overlay 10",
+      "port_status": "ported",
+      "port_file": "ports/ovl10/func_800F2EF0_ovl10.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F1EA4_ovl11",
+      "ps1_addr": "0x800F1EA4",
+      "ps1_addr_int": 2148474532,
+      "module": "ovl11",
+      "overlay": 11,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl11/ovl11_800F1EA4.s",
+      "asm_us_file": "rockx5/ovl11/ovl11_800F1EA4.s",
+      "size": 656,
+      "size_hex": "0x290",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F9B20_ovl11"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl11/99798.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F9B20_ovl11; overlay 11",
+      "port_status": "ported",
+      "port_file": "ports/ovl11/func_800F1EA4_ovl11.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF988_ovl12",
+      "ps1_addr": "0x800EF988",
+      "ps1_addr_int": 2148465032,
+      "module": "ovl12",
+      "overlay": 12,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl12/ovl12_800EF988.s",
+      "asm_us_file": "rockx5/ovl12/ovl12_800EF988.s",
+      "size": 268,
+      "size_hex": "0x10C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F1FF4_ovl12"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl12/9DCB8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F1FF4_ovl12; overlay 12",
+      "port_status": "ported",
+      "port_file": "ports/ovl12/func_800EF988_ovl12.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF988_ovl14",
+      "ps1_addr": "0x800EF988",
+      "ps1_addr_int": 2148465032,
+      "module": "ovl14",
+      "overlay": 14,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl14/ovl14_800EF988.s",
+      "asm_us_file": "rockx5/ovl14/ovl14_800EF988.s",
+      "size": 268,
+      "size_hex": "0x10C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F1F98_ovl14"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl14/A1CB8.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F1F98_ovl14; overlay 14",
+      "port_status": "ported",
+      "port_file": "ports/ovl14/func_800EF988_ovl14.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EEC00_ovl18",
+      "ps1_addr": "0x800EEC00",
+      "ps1_addr_int": 2148461568,
+      "module": "ovl18",
+      "overlay": 18,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl18/ovl18_800EEC00.s",
+      "asm_us_file": "rockx5/ovl18/ovl18_800EEC00.s",
+      "size": 360,
+      "size_hex": "0x168",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F6CE4_ovl18"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl18/AFB50.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F6CE4_ovl18; overlay 18",
+      "port_status": "ported",
+      "port_file": "ports/ovl18/func_800EEC00_ovl18.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F4A08_ovl18",
+      "ps1_addr": "0x800F4A08",
+      "ps1_addr_int": 2148485640,
+      "module": "ovl18",
+      "overlay": 18,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl18/ovl18_800F4A08.s",
+      "asm_us_file": "rockx5/ovl18/ovl18_800F4A08.s",
+      "size": 192,
+      "size_hex": "0xC0",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F7CBC_ovl18"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl18/AFB50.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F7CBC_ovl18; overlay 18",
+      "port_status": "ported",
+      "port_file": "ports/ovl18/func_800F4A08_ovl18.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EF858_ovl20",
+      "ps1_addr": "0x800EF858",
+      "ps1_addr_int": 2148464728,
+      "module": "ovl20",
+      "overlay": 20,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl20/ovl20_800EF858.s",
+      "asm_us_file": "rockx5/ovl20/ovl20_800EF858.s",
+      "size": 1448,
+      "size_hex": "0x5A8",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F51B0_ovl20",
+        "D_800F5D60_ovl20"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl20/B7CA0.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F51B0_ovl20; overlay 20",
+      "port_status": "ported",
+      "port_file": "ports/ovl20/func_800EF858_ovl20.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F2560_ovl20",
+      "ps1_addr": "0x800F2560",
+      "ps1_addr_int": 2148476256,
+      "module": "ovl20",
+      "overlay": 20,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/nonmatchings/ovl20/func_800F2560_ovl20/func_800F2560_ovl20.s",
+      "asm_us_file": "rockx5/nonmatchings/ovl20/func_800F2560_ovl20/func_800F2560_ovl20.s",
+      "size": 692,
+      "size_hex": "0x2B4",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F5510_ovl20"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl20/B7CA0.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F5510_ovl20; overlay 20",
+      "port_status": "ported",
+      "port_file": "ports/ovl20/func_800F2560_ovl20.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800EFA84_ovl25",
+      "ps1_addr": "0x800EFA84",
+      "ps1_addr_int": 2148465284,
+      "module": "ovl25",
+      "overlay": 25,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/nonmatchings/ovl25/func_800EFA84_ovl25/func_800EFA84_ovl25.s",
+      "asm_us_file": "rockx5/nonmatchings/ovl25/func_800EFA84_ovl25/func_800EFA84_ovl25.s",
+      "size": 1252,
+      "size_hex": "0x4E4",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F079C_ovl25",
+        "D_800F0A64_ovl25"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl25/C75C4.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F079C_ovl25; overlay 25",
+      "port_status": "planned",
+      "port_file": null,
+      "port_test": null
+    },
+    {
+      "name": "func_800F01CC_ovl25",
+      "ps1_addr": "0x800F01CC",
+      "ps1_addr_int": 2148467148,
+      "module": "ovl25",
+      "overlay": 25,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl25/ovl25_800F01CC.s",
+      "asm_us_file": "rockx5/ovl25/ovl25_800F01CC.s",
+      "size": 92,
+      "size_hex": "0x5C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800F074C_ovl25"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl25/C75C4.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800F074C_ovl25; overlay 25",
+      "port_status": "ported",
+      "port_file": "ports/ovl25/func_800F01CC_ovl25.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7D68_ovl27",
+      "ps1_addr": "0x800F7D68",
+      "ps1_addr_int": 2148498792,
+      "module": "ovl27",
+      "overlay": 27,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl27/ovl27_800F7D68.s",
+      "asm_us_file": "rockx5/ovl27/ovl27_800F7D68.s",
+      "size": 640,
+      "size_hex": "0x280",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FDA60_ovl27"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl27/E2D48.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FDA60_ovl27; overlay 27",
+      "port_status": "ported",
+      "port_file": "ports/ovl27/func_800F7D68_ovl27.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F25DC_ovl28",
+      "ps1_addr": "0x800F25DC",
+      "ps1_addr_int": 2148476380,
+      "module": "ovl28",
+      "overlay": 28,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl28/ovl28_800F25DC.s",
+      "asm_us_file": "rockx5/ovl28/ovl28_800F25DC.s",
+      "size": 676,
+      "size_hex": "0x2A4",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FE1B8_ovl28"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl28/F3B54.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FE1B8_ovl28; overlay 28",
+      "port_status": "ported",
+      "port_file": "ports/ovl28/func_800F25DC_ovl28.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F7578_ovl28",
+      "ps1_addr": "0x800F7578",
+      "ps1_addr_int": 2148496760,
+      "module": "ovl28",
+      "overlay": 28,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl28/ovl28_800F7578.s",
+      "asm_us_file": "rockx5/ovl28/ovl28_800F7578.s",
+      "size": 560,
+      "size_hex": "0x230",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FE694_ovl28"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl28/F3B54.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FE694_ovl28; overlay 28",
+      "port_status": "ported",
+      "port_file": "ports/ovl28/func_800F7578_ovl28.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F8A20_ovl28",
+      "ps1_addr": "0x800F8A20",
+      "ps1_addr_int": 2148502048,
+      "module": "ovl28",
+      "overlay": 28,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl28/ovl28_800F8A20.s",
+      "asm_us_file": "rockx5/ovl28/ovl28_800F8A20.s",
+      "size": 320,
+      "size_hex": "0x140",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FE7E0_ovl28"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl28/F3B54.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FE7E0_ovl28; overlay 28",
+      "port_status": "ported",
+      "port_file": "ports/ovl28/func_800F8A20_ovl28.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800F6BE0_ovl29",
+      "ps1_addr": "0x800F6BE0",
+      "ps1_addr_int": 2148494304,
+      "module": "ovl29",
+      "overlay": 29,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl29/ovl29_800F6BE0.s",
+      "asm_us_file": "rockx5/ovl29/ovl29_800F6BE0.s",
+      "size": 748,
+      "size_hex": "0x2EC",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FA550_ovl29"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl29/FFC84.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FA550_ovl29; overlay 29",
+      "port_status": "ported",
+      "port_file": "ports/ovl29/func_800F6BE0_ovl29.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA18C_ovl31",
+      "ps1_addr": "0x800FA18C",
+      "ps1_addr_int": 2148508044,
+      "module": "ovl31",
+      "overlay": 31,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl31/10618C.s",
+      "asm_us_file": "rockx5/ovl31/10618C.s",
+      "size": 628,
+      "size_hex": "0x274",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FFAEC_ovl31"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl31/10B864.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FFAEC_ovl31; overlay 31",
+      "port_status": "ported",
+      "port_file": "ports/ovl31/func_800FA18C_ovl31.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FCE44_ovl31",
+      "ps1_addr": "0x800FCE44",
+      "ps1_addr_int": 2148519492,
+      "module": "ovl31",
+      "overlay": 31,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl31/ovl31_800FCE44.s",
+      "asm_us_file": "rockx5/ovl31/ovl31_800FCE44.s",
+      "size": 776,
+      "size_hex": "0x308",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FFBE8_ovl31"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl31/10B864.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FFBE8_ovl31; overlay 31",
+      "port_status": "ported",
+      "port_file": "ports/ovl31/func_800FCE44_ovl31.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FD8F8_ovl34",
+      "ps1_addr": "0x800FD8F8",
+      "ps1_addr_int": 2148522232,
+      "module": "ovl34",
+      "overlay": 34,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl34/ovl34_800FD8F8.s",
+      "asm_us_file": "rockx5/ovl34/ovl34_800FD8F8.s",
+      "size": 380,
+      "size_hex": "0x17C",
+      "required_service": true,
+      "required_service_name": "func_800FD8F8_ovl34",
+      "c_refs": [
+        "src/rockx5/ovl34/800FE400.c",
+        "src/rockx5/ovl34/800FE8AC.c"
+      ],
+      "c_ref_count": 2,
+      "data_tables": [],
+      "data_table_files": [],
+      "priority": "P0",
+      "priority_reason": "listed in gamecore required_services.txt",
+      "port_status": "ported",
+      "port_file": "ports/ovl34/func_800FD8F8_ovl34.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA740_ovl35",
+      "ps1_addr": "0x800FA740",
+      "ps1_addr_int": 2148509504,
+      "module": "ovl35",
+      "overlay": 35,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl35/ovl35_800FA740.s",
+      "asm_us_file": "rockx5/ovl35/ovl35_800FA740.s",
+      "size": 1388,
+      "size_hex": "0x56C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FF89C_ovl35"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl35/122EA0.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FF89C_ovl35; overlay 35",
+      "port_status": "ported",
+      "port_file": "ports/ovl35/func_800FA740_ovl35.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FF4EC_ovl35",
+      "ps1_addr": "0x800FF4EC",
+      "ps1_addr_int": 2148529388,
+      "module": "ovl35",
+      "overlay": 35,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl35/ovl35_800FF4EC.s",
+      "asm_us_file": "rockx5/ovl35/ovl35_800FF4EC.s",
+      "size": 252,
+      "size_hex": "0xFC",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FFC44_ovl35"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl35/122EA0.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FFC44_ovl35; overlay 35",
+      "port_status": "ported",
+      "port_file": "ports/ovl35/func_800FF4EC_ovl35.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA0BC_ovl36",
+      "ps1_addr": "0x800FA0BC",
+      "ps1_addr_int": 2148507836,
+      "module": "ovl36",
+      "overlay": 36,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl36/1238BC.s",
+      "asm_us_file": "rockx5/ovl36/1238BC.s",
+      "size": 796,
+      "size_hex": "0x31C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FECE8_ovl36"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl36/127EB0.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FECE8_ovl36; overlay 36",
+      "port_status": "ported",
+      "port_file": "ports/ovl36/func_800FA0BC_ovl36.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA058_ovl39",
+      "ps1_addr": "0x800FA058",
+      "ps1_addr_int": 2148507736,
+      "module": "ovl39",
+      "overlay": 39,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl39/130858.s",
+      "asm_us_file": "rockx5/ovl39/130858.s",
+      "size": 380,
+      "size_hex": "0x17C",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FEB68_ovl39"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl39/135004.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FEB68_ovl39; overlay 39",
+      "port_status": "ported",
+      "port_file": "ports/ovl39/func_800FA058_ovl39.c",
+      "port_test": "tests/port_batch_60.md"
+    },
+    {
+      "name": "func_800FA39C_ovl40",
+      "ps1_addr": "0x800FA39C",
+      "ps1_addr_int": 2148508572,
+      "module": "ovl40",
+      "overlay": 40,
+      "asm_file": "referencias/mmx5-decomp/asm/us/rockx5/ovl40/ovl40_800FA39C.s",
+      "asm_us_file": "rockx5/ovl40/ovl40_800FA39C.s",
+      "size": 200,
+      "size_hex": "0xC8",
+      "required_service": false,
+      "required_service_name": null,
+      "c_refs": [],
+      "c_ref_count": 0,
+      "data_tables": [
+        "D_800FA658_ovl40"
+      ],
+      "data_table_files": [
+        "asm/us/rockx5/data/ovl40/135E58.data.s"
+      ],
+      "priority": "P2",
+      "priority_reason": "data table D_800FA658_ovl40; overlay 40",
+      "port_status": "ported",
+      "port_file": "ports/ovl40/ovl40_800FA39C.c",
+      "port_test": "tests/validation.md"
+    }
+  ]
+}

@@ -48,6 +48,16 @@ com o libfat do SDK, as leituras caíram de 746 para 160 setores, com
 as mesmas 320 escritas e 160 sincronizações. A latência no cartão
 e o efeito nos quadros ainda precisam de medição no console.
 
+### Buffer de perfil fora do bloco de diagnóstico
+
+O bloco de perfil a cada 60 VBlanks passa a gravar em um buffer de 32 KiB
+em RAM. `commit_log()`, com `fflush` e `fsync`, só é chamado no início da
+sessão, na troca de fase/área e na saída; dentro da fase o stdio esvazia o
+buffer quando enche, sem sincronização. O objetivo é tirar do caminho crítico
+o custo médio de 8,63 ms por relatório observado no DSpico. O ganho, a
+frequência real de esvaziamento no cartão e a eventual perda das últimas
+linhas em uma queda abrupta ainda precisam de medição no console.
+
 ## Comparar capturas do mesmo cenário
 
 Use o mesmo console, modo, carregador, equipamento e percurso. A área aceita
