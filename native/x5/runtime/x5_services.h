@@ -26,6 +26,11 @@ uint32_t x5_cb_next(void);
 int32_t VSync(int32_t mode);
 int32_t x5svc_VSync(int32_t mode);
 
+/* Hot PSY-Q libc helpers (x5_services.c); also used by x5_cd.c. */
+void *x5svc_memcpy(void *dst, const void *src, uint32_t n);
+void *x5svc_memset(void *dst, int32_t c, uint32_t n);
+char *x5svc_strcpy(char *dst, const char *src);
+
 #ifdef __cplusplus
 }
 #endif

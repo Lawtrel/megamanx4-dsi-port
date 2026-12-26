@@ -10,13 +10,20 @@
 #include <stdio.h>
 #include <string.h>
 #include <calico/nds/nitrorom.h>
+#ifdef X5_SAVE_FAT
+#include <fat.h>
+#include <sys/stat.h>
+#endif
 
 #include "x5_psx.h"
+#include "x5_audio.h"
 #include "x5_tasks.h"
 #include "x5_gpu.h"
+#include "x5_3d.h"
 #include "x5_binds.h"
 #include "memory_map.h"
 #include "x5_layout.h"
+#include "x5_save.h"
 
 #ifdef X5_DEBUG_LOGS
 #define X5_LOG(...) iprintf(__VA_ARGS__)
@@ -29,16 +36,21 @@ extern const uint32_t x5_main_bss_start;
 extern const uint32_t x5_main_bss_size;
 extern const uint32_t x5_ovl_blob_size[59];
 extern const uint32_t x5_ovl_load_size[59];
+extern const uint32_t x5_ovl_image_size[59];
+extern const uint32_t x5_ovl_code_size[59];
 
 void x5_start_game(uint32_t fn) __attribute__((noreturn));
 void x5_services_reset(void);
+uint32_t x5_frame_count(void);
+extern volatile uint8_t g_playthrough_state[];
+extern volatile uint8_t D_800D1F28[];
 
 /* ------------------------------------------------------------------ state -- */
 
 #define X5_OVL_COUNT        59u
 #define X5_OVL_CACHE_BASE   0x02B00000u  /* free DSi RAM between PS1 VRAM and handle area */
-#define X5_OVL_CACHE_LIMIT  0x02F00000u
-#define X5_NITRO_CHUNK      0x4000u
+#define X5_OVL_CACHE_LIMIT  0x02E10000u  /* x5_audio.c owns 0x02E10000..0x02F00000 */
+#define X5_NITRO_CHUNK      0x10000u
 
 #define X5_FILE_MAIN        0u
 #define X5_FILE_DAT         (1u + X5_OVL_COUNT)
@@ -49,6 +61,7 @@ static NitroRom *g_nr;
 static int g_file_id[X5_FILE_COUNT];
 static uint32_t g_ovl_cache_size[X5_OVL_COUNT];
 static int32_t g_ovl_cache_off[X5_OVL_COUNT];
+static uint8_t g_ovl_loaded[X5_OVL_COUNT];
 
 static void x5_fail_screen(const char *title, const char *detail) {
     iprintf("\x1b[2J\x1b[0;0H%s\n\n%s\n\nDesligue o console.\n",
@@ -72,6 +85,16 @@ static void crash_handler(ExcptContext *ctx, unsigned flags) {
                 (unsigned long)ctx->r[i], i + 1,
                 (unsigned long)ctx->r[i + 1]);
     }
+    iprintf("F=%lu R12=%08lx\n", (unsigned long)x5_frame_count(), (unsigned long)ctx->r[12]);
+    iprintf("G=%u,%u,%u,%u c=%u d=%u T=%u,%u\n", g_playthrough_state[0], g_playthrough_state[1], g_playthrough_state[2], g_playthrough_state[3], g_playthrough_state[0x0C], g_playthrough_state[0x0D], D_800D1F28[0], D_800D1F28[1]);
+    {
+        uint32_t spv = (uint32_t)ctx->r[13];
+        if (spv >= 0x02000000u && spv < 0x03000000u) {
+            const volatile uint32_t *st = (const volatile uint32_t *)(uintptr_t)spv;
+            iprintf("STK %08lx %08lx %08lx %08lx\n", (unsigned long)st[0], (unsigned long)st[1], (unsigned long)st[2], (unsigned long)st[3]);
+            iprintf("STK %08lx %08lx %08lx %08lx\n", (unsigned long)st[4], (unsigned long)st[5], (unsigned long)st[6], (unsigned long)st[7]);
+        }
+    }
     iprintf("Travado.\n");
     for (;;) __asm__ volatile("nop");
 }
@@ -92,12 +115,6 @@ void x5_main_returned(void) {
 }
 
 /* ------------------------------------------------------------- NitroFS I/O -- */
-
-static uint32_t x5_strlen_(const char *s) {
-    uint32_t n = 0;
-    while (s[n]) n++;
-    return n;
-}
 
 static void x5_make_ovl_name(char out[16], uint32_t idx) {
     out[0] = 'o'; out[1] = 'v'; out[2] = 'l';
@@ -169,11 +186,47 @@ int x5_cd_preload_overlay(uint32_t idx, uint32_t dest,
     }
     size = g_ovl_cache_size[idx];
     src = (const uint8_t *)(uintptr_t)(X5_OVL_CACHE_BASE + (uint32_t)g_ovl_cache_off[idx]);
-    if (dest >= 0x02000000u && dest < 0x03000000u && size) {
-        uint8_t *d = (uint8_t *)(uintptr_t)dest;
-        memcpy(d, src, size);
-        DC_FlushRange(d, size);
-        IC_InvalidateRange(d, size);
+    if (!g_ovl_loaded[idx]) {
+        if (!x5_read_file_chunks(g_file_id[1u + idx], 0, (void *)src, size)) {
+            X5_LOG("falha lendo ovl%02lu\n", (unsigned long)idx);
+            if (blob) *blob = 0;
+            if (blob_size) *blob_size = 0;
+            return 0;
+        }
+        g_ovl_loaded[idx] = 1;
+    }
+    {
+        /* Overlay blobs are [data image][ARM code/rodata/data].  The image
+         * lives in the 128 KiB slot window (the game uses RAM right after the
+         * image as BSS/scratch); code is mapped to the slot's separate code
+         * window so scratch buffers can never overwrite it. */
+        uint32_t img_size = x5_ovl_image_size[idx];
+        uint32_t code_size = x5_ovl_code_size[idx];
+        uint32_t code_dest;
+        if (img_size + code_size > size) {
+            if (blob) *blob = 0;
+            if (blob_size) *blob_size = 0;
+            return 0;
+        }
+        if (dest == X5_SLOT_A_BASE && code_size <= X5_CODE_SLOT_SIZE) {
+            code_dest = X5_SLOT_A_CODE;
+        } else if (dest == X5_SLOT_B_BASE && code_size <= X5_CODE_SLOT_SIZE) {
+            code_dest = X5_SLOT_B_CODE;
+        } else {
+            code_dest = 0;
+        }
+        if (dest >= 0x02000000u && dest < 0x03000000u && img_size && code_dest) {
+            uint8_t *d = (uint8_t *)(uintptr_t)dest;
+            uint8_t *c = (uint8_t *)(uintptr_t)code_dest;
+            memcpy(d, src, img_size);
+            DC_FlushRange(d, img_size);
+            IC_InvalidateRange(d, img_size);
+            if (code_size) {
+                memcpy(c, src + img_size, code_size);
+                DC_FlushRange(c, code_size);
+                IC_InvalidateRange(c, code_size);
+            }
+        }
     }
     if (blob) *blob = src;
     if (blob_size) *blob_size = size;
@@ -195,11 +248,10 @@ uint32_t x5_pad_read_buttons(int port) {
         if (f >= 2000u && f < 2002u) b |= 0x0800u; /* START */
         if (f >= 2300u && f < 2302u) b |= 0x0040u; /* CROSS */
         if (f >= 3000u && f < 3002u) b |= 0x0040u; /* CROSS */
-        if (f >= 5600u && f < 7000u) b |= 0x2000u; /* RIGHT */
-        if (f >= 6100u && f < 6103u) b |= 0x0080u; /* SQUARE */
-        if (f >= 6400u && f < 6403u) b |= 0x0040u; /* CROSS */
-        if (f >= 6600u && f < 6603u) b |= 0x0040u; /* CROSS */
-        if (f >= 6800u && f < 6803u) b |= 0x0040u; /* CROSS */
+        if (f >= 2000u && (f % 45u) < 3u) b |= 0x0040u; /* keep advancing */
+        if (f >= 5600u) b |= 0x2000u; /* RIGHT */
+        if (f >= 5800u && (f % 30u) < 3u) b |= 0x0080u; /* SQUARE */
+        if (f >= 6400u && (f % 90u) < 3u) b |= 0x0020u; /* CIRCLE dash */
         return b;
     }
 #endif
@@ -231,26 +283,47 @@ extern volatile uint32_t D_800E5A24;
 extern volatile uint32_t D_800E5A30;
 extern volatile uint8_t g_playthrough_state[];
 static uint32_t x5_trace_last_frame;
+static uint32_t x5_present_count;
 #endif
 
 void x5_present_hook(uint32_t frame, int32_t mode) {
+    if (mode == 0) {
+#ifdef X5_TRACE_STATE
+        x5_present_count++;
+#endif
+    }
     x5_gpu_present(frame, mode);
 #ifdef X5_TRACE_STATE
     if (mode == 0 && frame - x5_trace_last_frame >= 60u) {
+        X5AudioStats st;
         x5_trace_last_frame = frame;
-        iprintf("[12;0Hf=%lu s=%u,%u,%u,%u a=%u,%u d=%u,%u idx=%u g=%u,%u,%u,%u   ",
-                (unsigned long)frame,
-                D_800D1F28[0], D_800D1F28[1], D_800D1F28[2], D_800D1F28[3],
-                D_8009A420[4], D_8009A420[7],
-                D_80070EA0[0], D_8009811C[0],
-                D_800E5BE9,
+        x5_audio_stats(&st);
+        iprintf("[12;0Hf=%lu P=%lu s=%u,%u,%u,%u",
+                (unsigned long)frame, (unsigned long)x5_present_count,
+                D_800D1F28[0], D_800D1F28[1], D_800D1F28[2], D_800D1F28[3]);
+        iprintf("[13;0Hc=%u,%u g=%u,%u,%u,%u l=%lu",
+                g_playthrough_state[0x0C], g_playthrough_state[0x0D],
                 g_playthrough_state[0], g_playthrough_state[1],
-                g_playthrough_state[2], g_playthrough_state[3]);
-        iprintf("[13;0Hlba=%lu m30=%lu t=%u,%u,%u,%u,%u,%u   ",
-                (unsigned long)D_800E5A24, (unsigned long)D_800E5A30,
-                D_800D1F28[0x0D], D_800D1F28[0x0E],
-                D_80091D50[0], D_8009A420[0], D_8009A420[1],
-                D_8009A420[2]);
+                g_playthrough_state[2], g_playthrough_state[3],
+                (unsigned long)D_800E5A24);
+        iprintf("[14;0HAmst=%lu tr=%ld act=%u out=%lu",
+                (unsigned long)st.music_starts, (long)st.last_track,
+                (unsigned long)x5_audio_cd_music_active(),
+                (unsigned long)st.output_frames);
+        iprintf("[15;0HAvab=%lu on=%lu av=%u",
+                (unsigned long)st.vab_opens, (unsigned long)st.key_ons,
+                (unsigned)st.active_voices);
+        iprintf("[16;0HApos=%lu",
+                (unsigned long)x5_audio_cd_position());
+        {
+            X5Gpu3dStats g3; x5_3d_get_stats(&g3);
+            iprintf("[17;0H3D f=%lu fb=%lu q=%lu",
+                    (unsigned long)g3.frames, (unsigned long)g3.fallback_frames,
+                    (unsigned long)g3.quads);
+            iprintf("[18;0H3D u=%lu b=%lu w=%lu late=%lu",
+                    (unsigned long)g3.upload_runs, (unsigned long)g3.upload_bytes,
+                    (unsigned long)g3.upload_waits, (unsigned long)g3.upload_late);
+        }
     }
 #endif
 }
@@ -270,6 +343,7 @@ static void x5_load_blobs(void) {
         g_file_id[1u + i] = x5_resolve_file(name);
         g_ovl_cache_off[i] = -1;
         g_ovl_cache_size[i] = 0;
+        g_ovl_loaded[i] = 0;
     }
     if (g_file_id[X5_FILE_MAIN] < 0 || g_file_id[X5_FILE_DAT] < 0 ||
         g_file_id[X5_FILE_BIN] < 0) {
@@ -288,7 +362,8 @@ static void x5_load_blobs(void) {
         x5_runtime_fail("falha lendo main.bin");
     }
 
-    /* Cache all 59 native overlay blobs in high DSi RAM. */
+    /* Reserve cache slots for all overlays, but only read each blob from
+     * NitroFS on first preload; titles/boot do not touch most overlays. */
     for (i = 0; i < X5_OVL_COUNT; i++) {
         uint32_t sz = x5_ovl_blob_size[i];
         if (g_file_id[1u + i] < 0) {
@@ -299,12 +374,11 @@ static void x5_load_blobs(void) {
             X5_LOG("ovl%02lu load=%lu blob=%lu\n", (unsigned long)i,
                     (unsigned long)sz, (unsigned long)x5_ovl_load_size[i]);
         }
+        if (nitroromGetFileSize(g_nr, (u16)g_file_id[1u + i]) != sz) {
+            x5_runtime_fail("overlay com tamanho diferente do layout");
+        }
         if (cache_cursor + sz >= X5_OVL_CACHE_LIMIT) {
             x5_runtime_fail("cache de overlays nao cabe na RAM");
-        }
-        if (!x5_read_file_chunks(g_file_id[1u + i], 0,
-                                 (void *)(uintptr_t)cache_cursor, sz)) {
-            x5_runtime_fail("falha lendo overlay do NitroFS");
         }
         g_ovl_cache_off[i] = (int32_t)(cache_cursor - X5_OVL_CACHE_BASE);
         g_ovl_cache_size[i] = sz;
@@ -341,21 +415,18 @@ static void x5_apply_binds(void) {
         *lit = b->target;
         patched++;
     }
+    (void)patched;
     X5_LOG("binds: %lu/%lu patch (bad=%lu)\n", (unsigned long)patched,
             (unsigned long)x5_bind_count, (unsigned long)bad);
 }
 
 int x5_runtime_entry(void) {
-#ifndef X5_INTEGRATED
-    consoleDemoInit();
-#else
-    /* X4 leaves the lower screen in its graphical panel mode; restore the
-     * text console so X5 boot/fail diagnostics are visible. */
+    /* Keep the debug console on the sub-screen bank H so VRAM bank C stays
+     * free for the X4-style 3D texture pool (A-D, slots 0..3). */
     videoSetModeSub(MODE_0_2D);
     vramSetBankH(VRAM_H_SUB_BG);
     consoleInit(NULL, 0, BgType_Text4bpp, BgSize_T_256x256, 15, 0, false,
                 true);
-#endif
     lcdMainOnTop();
     setExceptionHandler(crash_handler);
     X5_LOG("X5 native DSi\n");
@@ -382,8 +453,9 @@ int x5_runtime_entry(void) {
     x5_zero_region(X5_HIGHRAM_BASE, X5_HIGHRAM_SIZE);
     x5_zero_region(X5_SCRATCHPAD_BASE, X5_SCRATCHPAD_SIZE);
     x5_zero_region(X5_TCB_BASE, X5_TCB_SIZE);
-    /* Clear both overlay slots. */
+    /* Clear both overlay slots and their separate ARM code windows. */
     x5_zero_region(X5_SLOT_A_BASE, 0x40000u);
+    x5_zero_region(X5_SLOT_A_CODE, 2u * X5_CODE_SLOT_SIZE);
     /* Free-range addresses used by the HLE stream/thread/callback emulation. */
     x5_zero_region(0x02F90000u, 0x200u);
 
@@ -392,6 +464,21 @@ int x5_runtime_entry(void) {
     x5_cd_runtime_reset();
     x5_tasks_reset();
     x5_services_reset();
+    x5_audio_init();
+    x5_audio_start();
+    x5_save_reset();
+#ifdef X5_SAVE_FAT
+    X5_LOG("scfg_mc=%04x ", (unsigned)REG_SCFG_MC);
+    if (fatInitDefault()) {
+        static const char *const roots[] = { "sd:/mmx5", "fat:/mmx5" };
+        unsigned d;
+        for (d = 0; d < 2; d++) {
+            if (FindDevice(roots[d]) < 0) continue;
+            mkdir(roots[d], 0777);
+            if (x5_save_set_root(roots[d]) == 0) break;
+        }
+    }
+#endif
     x5_gpu_init();
 
     DC_FlushAll();

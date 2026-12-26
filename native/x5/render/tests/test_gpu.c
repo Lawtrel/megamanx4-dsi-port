@@ -1099,6 +1099,170 @@ static void test_edges_and_lines(void) {
     }
 }
 
+/* Tile-cache focused checks: repeated hits, invalidation by every VRAM write
+ * path (LoadImage, ClearImage, MoveImage, GP0 fill, rasterized sprite writes,
+ * triangles and single-pixel lines), self-overlap fallbacks, wrapped UVs,
+ * 8bpp/16bpp cached tiles, state fallbacks and cache eviction. */
+static void tc_env_full(uint16_t tpage, uint16_t tw) {
+    ot_cmd4(0xE3000000u, 0xE4000000u | (511u << 10) | 1023u, 0xE5000000u,
+            0xE6000000u);
+    ot_cmd2(0xE1000000u | tpage, 0xE2000000u | tw);
+}
+static void tc_sprite(int code, int x, int y, int u, int v, uint16_t clut) {
+    uint32_t w[4];
+    w[0] = (uint32_t)code << 24 | 0x00123456u;
+    w[1] = enc_xy(x, y);
+    w[2] = (uint32_t)(u & 0xff) | ((uint32_t)(v & 0xff) << 8) |
+           ((uint32_t)clut << 16);
+    if (code == 0x65) {
+        w[3] = 0x00100010u; /* 16x16 raw variable sprite shares the cache */
+        ot_node(w, 4);
+    } else {
+        ot_node(w, 3);
+    }
+}
+static void tc_draw_same(const void *ot) { run_ot_both(ot); }
+
+static void test_tile_cache(void) {
+    static uint16_t img[16 * 8];
+    int16_t rect[4] = { 896, 256, 8, 2 };
+    uint32_t w[24];
+
+    /* 1: repeated hits with 0x7D and 0x65 (odd/even x, clipping) + LoadImage
+     * texture mutation between two draws. */
+    sync_vram_from_golden();
+    reset_both();
+    ot_begin();
+    tc_env_full(0x01Eu, 0);
+    for (int i = 0; i < 12; i++)
+        tc_sprite(0x7D, (i & 3) * 21 - 7, (i & 1) * 37 - 3, 0, 0, 0x7900u);
+    for (int i = 0; i < 6; i++)
+        tc_sprite(0x65, 40 + i * 11, 90, 0, 0, 0x7900u);
+    {
+        const void *ot = ot_end();
+        tc_draw_same(ot);
+        for (int i = 0; i < 16 * 8; i++)
+            img[i] = (uint16_t)((i & 3) == 0 ? 0 : (0x4000 + i * 37));
+        x5svc_LoadImage(rect, img);
+        ref_load_image(896, 256, 8, 2, img);
+        tc_draw_same(ot);
+        compare_vram("tilecache repeated+LoadImage", 1);
+    }
+
+    /* 2: repeated hits + GP0 0x02 fill inside texture/CLUT regions + 0x80
+     * MoveImage, all inside one OT between two draws of the same sprite. */
+    sync_vram_from_golden();
+    reset_both();
+    ot_begin();
+    tc_env_full(0x01Eu, 0);
+    tc_sprite(0x7D, 10, 10, 0, 0, 0x7900u);
+    w[0] = 0x02FFFFFFu; /* fill 8x2 at texture row 256 */
+    w[1] = enc_xy(896, 256);
+    w[2] = (uint32_t)8 | (2u << 16);
+    ot_node(w, 3);
+    w[0] = 0x02123456u; /* fill 16x1 over CLUT row 484 */
+    w[1] = enc_xy(0, 484);
+    w[2] = (uint32_t)16 | (1u << 16);
+    ot_node(w, 3);
+    w[0] = 0x80000000u; /* MoveImage 4x2 from texture row to another row */
+    w[1] = enc_xy(896, 258);
+    w[2] = enc_xy(900, 257);
+    w[3] = (uint32_t)4 | (2u << 16);
+    ot_node(w, 4);
+    tc_sprite(0x7D, 10, 10, 0, 0, 0x7900u);
+    tc_sprite(0x7D, 55, 44, 0, 0, 0x7900u);
+    run_ot_both(ot_end());
+    compare_vram("tilecache GP0 fill/MoveImage", 1);
+
+    /* 3: self-overlap fallbacks (destination overlaps texture page or CLUT). */
+    sync_vram_from_golden();
+    reset_both();
+    ot_begin();
+    tc_env_full(0x000u, 0); /* page x=0,y=0 (overlaps framebuffer rows) */
+    for (int i = 0; i < 4; i++)
+        tc_sprite(0x7D, 0, 0, (i * 5) & 0xff, 0, 0x7800u);
+    tc_sprite(0x7D, 20, 3, 3, 1, 0x7800u);
+    tc_sprite(0x7D, 0, 480, 0, 0, 0x7800u); /* dest overlaps CLUT row 480 */
+    run_ot_both(ot_end());
+    compare_vram("tilecache self overlap", 1);
+
+    /* 4: triangle overwrite of texture page and single-pixel line into CLUT. */
+    sync_vram_from_golden();
+    reset_both();
+    ot_begin();
+    tc_env_full(0x000u, 0);
+    tc_sprite(0x7D, 20, 20, 0, 0, 0x7800u); /* cache tile */
+    w[0] = 0x22C08040u; /* flat opaque triangle covering texture page */
+    w[1] = enc_xy(0, 0);
+    w[2] = enc_xy(70, 0);
+    w[3] = enc_xy(0, 20);
+    ot_node(w, 4);
+    tc_sprite(0x7D, 20, 20, 0, 0, 0x7800u);
+    w[0] = 0x40FF8040u; /* zero-length line overwrites one CLUT entry */
+    w[1] = enc_xy(0, 480);
+    w[2] = enc_xy(0, 480);
+    ot_node(w, 3);
+    tc_sprite(0x7D, 20, 20, 0, 0, 0x7800u);
+    run_ot_both(ot_end());
+    compare_vram("tilecache triangle/line invalidation", 1);
+
+    /* 5: 8bpp and 16bpp cached tiles with wrapped u/v, odd x, mutation. */
+    for (int depth = 1; depth <= 2; depth++) {
+        uint16_t tp = (uint16_t)((depth << 7) | 0x12u); /* tx=128? ty=1 */
+        sync_vram_from_golden();
+        reset_both();
+        ot_begin();
+        tc_env_full(tp, 0);
+        for (int i = 0; i < 8; i++)
+            tc_sprite(0x7D, 15 + i * 13, 20 + (i & 1) * 17, 250, 250,
+                      0x7900u);
+        {
+            const void *ot = ot_end();
+            tc_draw_same(ot);
+            x5svc_ClearImage(rect, 20, 40, 60);
+            ref_clear_image(896, 256, 8, 2, 20, 40, 60);
+            tc_draw_same(ot);
+            char label[64];
+            snprintf(label, sizeof label, "tilecache depth %d", depth);
+            compare_vram(label, 1);
+        }
+    }
+
+    /* 6: texture-window/semi/mask state changes around cached sprites. */
+    sync_vram_from_golden();
+    reset_both();
+    ot_begin();
+    tc_env_full(0x01Eu, 0);
+    tc_sprite(0x7D, 10, 10, 0, 0, 0x7900u);
+    ot_cmd2(0xE2000000u | 0x001Fu, 0u);
+    tc_sprite(0x7D, 30, 10, 0, 0, 0x7900u);
+    ot_cmd2(0xE2000000u, 0u);
+    ot_cmd2(0xE6000000u | 3u, 0u);
+    tc_sprite(0x7F, 50, 10, 0, 0, 0x7900u); /* raw+semi fallback */
+    ot_cmd2(0xE6000000u, 0u);
+    tc_sprite(0x7D, 70, 10, 0, 0, 0x7900u);
+    run_ot_both(ot_end());
+    compare_vram("tilecache state changes", 1);
+
+    /* 7: cache pressure / eviction with hundreds of unique keys, then reuse. */
+    sync_vram_from_golden();
+    reset_both();
+    ot_begin();
+    tc_env_full(0x01Eu, 0);
+    for (int i = 0; i < 620; i++) {
+        int t = i * 37;
+        tc_sprite(0x7D, (i * 7) % 300, (i * 11) % 220, t & 0xff,
+                  (t >> 8) & 0xff, 0x7900u | (uint16_t)((i & 7) * 16));
+    }
+    for (int i = 0; i < 30; i++) {
+        int t = i * 37;
+        tc_sprite(0x7D, (i * 9) % 300, (i * 13) % 220, t & 0xff,
+                  (t >> 8) & 0xff, 0x7900u | (uint16_t)((i & 7) * 16));
+    }
+    run_ot_both(ot_end());
+    compare_vram("tilecache eviction pressure", 0);
+}
+
 int main(int argc, char **argv) {
     void *mem;
     int batches = argc > 1 ? atoi(argv[1]) : 400;
@@ -1137,6 +1301,7 @@ int main(int argc, char **argv) {
     test_mask_and_semi();
     test_edges_and_lines();
     test_raw_sprites();
+    test_tile_cache();
     test_grid_scaling();
     random_tests(batches, 6);
 

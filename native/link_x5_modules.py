@@ -39,6 +39,15 @@ MAIN_IMAGE = 0xDE970
 MAIN_CODE = 0x024E0000
 SLOT_A_BASE = 0x02600000
 SLOT_B_BASE = 0x02620000
+SLOT_B_LIMIT = 0x02640000
+# ARM code for overlays is linked/copied outside the 128 KiB slot windows so
+# the RAM right after an overlay image (used by the game as BSS/scratch, e.g.
+# D_800F4918_ovl02[0x200]) can never overlap code.  Only one overlay from each
+# slot is resident at a time, so all slot-A overlays share SLOT_A_CODE and all
+# slot-B overlays share SLOT_B_CODE.
+SLOT_A_CODE = 0x02D00000
+SLOT_B_CODE = 0x02D20000
+CODE_SLOT_SIZE = 0x20000
 RAM_END = 0x03000000
 MERGE = {13: 12, 15: 14, 17: 16, 19: 18}
 LIBGCC_RE = re.compile(r"^(__aeabi_|__gnu_thumb1_)")
@@ -339,7 +348,7 @@ def plan_modules(manifests, slot_b):
         data_obj = DATA / ("x5data_%s.o" % key)
         image = d["image_size"] if data_obj.exists() else 0
         base = SLOT_A_BASE if ovl < 30 else slot_b
-        code = (base + image + 3) & ~3
+        code = SLOT_A_CODE if ovl < 30 else SLOT_B_CODE
         if ovl in MERGE:
             partner = MERGE[ovl]
             c_objs = sorted(OBJ.glob("rockx5__ovl%02d__*.o" % partner))
@@ -588,13 +597,33 @@ def module_meta(p, elf, member_sizes):
     data_start, data_end = data[0], data[0] + data[2]
     bss_start, bss_size = bss[0], bss[2]
     load_end = max(text_end, rodata_end, data_end)
-    end = max(load_end, bss_start + bss_size)
+    code_end = max(load_end, bss_start + bss_size)
     if key == "main":
         ps1_overlay = MAIN_IMAGE
         slot_limit = SLOT_A_BASE
+        code_size = load_end - p["code"]
+        load_size = load_end - p["base"]
+        slot_used = code_end - p["base"]
+        end = code_end
+        overflow = end > slot_limit
+        code_limit = 0
+        code_slot_size = 0
+        code_used = code_size
     else:
         ps1_overlay = member_sizes[p["ovl"]]
-        slot_limit = SLOT_B_BASE if p["slot"] == "A" else RAM_END
+        slot_limit = SLOT_B_BASE if p["slot"] == "A" else SLOT_B_LIMIT
+        code_size = load_end - text_start
+        code_end = max(load_end, bss_start + bss_size)
+        # Blob layout: [data image][ARM code+rodata+data].  The image goes to
+        # the slot window and the code to the dedicated code window.
+        slot_used = image_size
+        load_size = image_size + code_size
+        end = code_end
+        code_limit = p["code"] + CODE_SLOT_SIZE
+        code_slot_size = CODE_SLOT_SIZE
+        code_used = code_end - text_start
+        overflow = (image_size > (slot_limit - p["base"])) or (
+            code_end > code_limit)
     return {
         "key": key, "ovl": p["ovl"], "slot": p["slot"],
         "base": p["base"], "image_start": p["base"],
@@ -605,14 +634,16 @@ def module_meta(p, elf, member_sizes):
         "rodata_start": rodata_start, "rodata_end": rodata_end,
         "data_start": data_start, "data_end": data_end,
         "bss_start": bss_start, "bss_size": bss_size,
-        "end": end, "load_size": load_end - p["base"],
+        "code_end": code_end, "code_size": code_size, "code_used": code_used,
+        "code_limit": code_limit, "code_slot_size": code_slot_size,
+        "end": end, "load_size": load_size,
         "merged_partner": p["merged_partner"],
         "objects": len(p["c_objs"]) + (1 if p["data_obj"] else 0) + len(p["extra_objs"]),
         "symbols": len(read_symbols(elf)),
         "undefined": 0,
         "limit": slot_limit,
-        "overflow": end > slot_limit,
-        "slot_used": end - p["base"],
+        "overflow": overflow,
+        "slot_used": slot_used,
         "slot_size": slot_limit - p["base"],
     }
 
@@ -766,11 +797,36 @@ def main():
         if p["slot"] == "A":
             meta["limit"] = slot_b
             meta["slot_size"] = slot_b - p["base"]
-            meta["slot_used"] = meta["end"] - p["base"]
-            meta["overflow"] = meta["end"] > slot_b
+            meta["overflow"] = (
+                meta["image_size"] > meta["slot_size"] or
+                meta["code_end"] > meta["code_limit"])
         if not args.no_blobs:
             blob = OUT / "blobs" / ("%s.bin" % key)
-            run([OBJCOPY, "-O", "binary", elf, blob])
+            if key == "main":
+                run([OBJCOPY, "-O", "binary", elf, blob])
+            else:
+                image_bytes = b""
+                if p["data_obj"] is not None and meta["image_size"] > 0:
+                    img_tmp = OUT / "blobs" / ("%s.image" % key)
+                    run([OBJCOPY, "-O", "binary",
+                         "--only-section=.x5data_%s" % key, elf, img_tmp])
+                    image_bytes = img_tmp.read_bytes()
+                    img_tmp.unlink()
+                    if len(image_bytes) != meta["image_size"]:
+                        raise SystemExit(
+                            "%s image section %d != %d" % (
+                                key, len(image_bytes), meta["image_size"]))
+                code_tmp = OUT / "blobs" / ("%s.code" % key)
+                run([OBJCOPY, "-O", "binary",
+                     "--only-section=.text", "--only-section=.rodata",
+                     "--only-section=.data", elf, code_tmp])
+                code_bytes = code_tmp.read_bytes()
+                code_tmp.unlink()
+                if len(code_bytes) != meta["code_size"]:
+                    raise SystemExit(
+                        "%s code section %d != %d" % (
+                            key, len(code_bytes), meta["code_size"]))
+                blob.write_bytes(image_bytes + code_bytes)
             bsize = blob.stat().st_size
             meta["blob"] = "blobs/%s.bin" % key
             meta["blob_size"] = bsize
@@ -790,8 +846,8 @@ def main():
         (OUT / "symbols" / ("%s.sym" % key)).write_text(
             "".join("%s 0x%08X\n" % (n, syms[n]) for n in sorted(syms)))
         layout_modules.append(meta)
-        print("  %-6s base=0x%08X image=0x%05X code=0x%08X end=0x%08X used=0x%05X/0x%05X%s" % (
-            key, meta["base"], meta["image_size"], meta["code_base"], meta["end"],
+        print("  %-6s base=0x%08X image=0x%05X code=0x%08X/0x%05X used=0x%05X/0x%05X%s" % (
+            key, meta["base"], meta["image_size"], meta["code_base"], meta["code_used"],
             meta["slot_used"], meta["slot_size"], " OVERFLOW" if meta["overflow"] else ""))
 
     (OUT / "verify.txt").write_text("\n".join(verify_lines) + "\n")
@@ -832,6 +888,8 @@ def main():
         "constants": {
             "main_base": MAIN_BASE, "main_image": MAIN_IMAGE, "main_code": MAIN_CODE,
             "slot_a_base": SLOT_A_BASE, "slot_b_base": slot_b, "ram_end": RAM_END,
+            "slot_a_code": SLOT_A_CODE, "slot_b_code": SLOT_B_CODE,
+            "code_slot_size": CODE_SLOT_SIZE,
             "stubs": stubs,
             "b_dispatch": {n: gv.get(n) for n in sorted(bdispatch)},
             "autostubs": {n: final_main.get(n, gv.get(n, 0)) for n in sorted(autostub_funcs)},

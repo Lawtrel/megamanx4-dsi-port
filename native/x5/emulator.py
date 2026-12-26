@@ -24,7 +24,7 @@ except Exception:
     Cs = None
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-LINK_DIR = os.path.join(ROOT, "build", "native", "x5-link")
+LINK_DIR = os.environ.get("X5_LINK_DIR", os.path.join(ROOT, "build", "native", "x5-link-dsi"))
 BLOBS_DIR = os.path.join(LINK_DIR, "blobs")
 SYMS_DIR = os.path.join(LINK_DIR, "symbols")
 LAYOUT_PATH = os.path.join(LINK_DIR, "layout.json")
@@ -445,6 +445,23 @@ class X5Emulator:
                     mask |= self.pad_mask(name)
                 for f in range(frame, frame + dur):
                     self.input_schedule[f] = self.input_schedule.get(f, 0) | mask
+        self.jump_stage = None
+        self._jumped = False
+        if getattr(self.args, "jump_stage", None) and not self.args.input:
+            # Boot -> title -> new game, then gameplay input for the jumped stage.
+            for f in (300, 900, 1500):
+                for d in range(3):
+                    self.input_schedule[f + d] = self.input_schedule.get(f + d, 0) | 0x800
+            for f in range(0, 2000):
+                if f % 40 < 4:
+                    self.input_schedule[f] = self.input_schedule.get(f, 0) | 0x40
+        if getattr(self.args, "jump_stage", None):
+            parts = [int(p.strip(), 0) for p in self.args.jump_stage.split(",")]
+            if len(parts) < 2:
+                raise SystemExit("--jump-stage expects C,D[,ID,SEL,CHAR]")
+            while len(parts) < 5:
+                parts.append(0)
+            self.jump_stage = parts
         # Auto-start schedule when requested.
         if self.args.auto_start:
             # Press START once during FMV, then periodically to advance menus.
@@ -464,6 +481,11 @@ class X5Emulator:
 
     def apply_pad_for_frame(self):
         b = self.input_schedule.get(self.frame, 0)
+        if self.jump_stage is not None and self.frame >= 3300:
+            if self.frame < 5200:
+                b |= 0x2000
+            if self.frame % 24 < 3:
+                b |= 0x80
         self.pad_buttons = b
         # read_pads: b = ~((buf[2]<<8)|buf[3]); buf[0]=0, buf[1]=0x41
         hi = (~(b >> 8)) & 0xFF
@@ -495,7 +517,16 @@ class X5Emulator:
                     dest = self.rd32(self.addr_D_800E5A1C)
                     blob = self.get_blob(idx)
                     if blob:
-                        self.uc.mem_write(dest, blob)
+                        mod = self.modules["ovl%02d" % idx]
+                        img = int(mod["image_size"])
+                        cbase = int(mod["code_base"])
+                        self.uc.mem_write(dest, blob[:img])
+                        if len(blob) > img:
+                            self.uc.mem_write(cbase, blob[img:])
+                            try:
+                                self.uc.ctl_remove_cache(cbase, cbase + len(blob) - img)
+                            except Exception:
+                                pass
                     if dest == 0x02600000:
                         self.wr32(self.addr_slot_a_id, idx)
                     elif dest == 0x02620000:
@@ -1127,6 +1158,26 @@ class X5Emulator:
         for _ in range(n):
             self.frame += 1
             self.apply_pad_for_frame()
+            if self.jump_stage is not None and not self._jumped:
+                g = self.rd(self.addr_gps, 0x60)
+                if g[0] == 1:
+                    c, d, cid, sel, char = self.jump_stage
+                    buf = bytearray(g)
+                    buf[0] = 7; buf[1] = 0; buf[2] = 0; buf[3] = 0
+                    for i in range(16):
+                        buf[0x35 + i] = 0
+                    buf[0x0C] = c & 0xFF
+                    buf[0x0D] = d & 0xFF
+                    buf[0x1D] = cid & 0xFF
+                    buf[0x1E] = 0xFF
+                    buf[0x41] = sel & 0xFF
+                    buf[0x44] = char & 0xFF
+                    buf[0x46] = 0x20
+                    buf[0x47] = 0x20
+                    self.uc.mem_write(self.addr_gps, bytes(buf))
+                    self._jumped = True
+                    print("JUMPED stage c=%d d=%d id=%d sel=%d char=%d at frame %d" %
+                          (c, d, cid, sel, char, self.frame), flush=True)
             if self.frame % 10 == 0 or self.frame == 1:
                 self.maybe_log_state()
             if self.args.frames and self.frame >= self.args.frames:
@@ -1459,6 +1510,8 @@ def parse_args(argv):
     p.add_argument("--auto-start", default="", help="comma separated frames to press START for 2 frames")
     p.add_argument("--timeout", type=float, default=0, help="wall clock timeout in seconds (0=off)")
     p.add_argument("--trace-frames", type=int, default=0, help="log state every N frames")
+    p.add_argument("--jump-stage", default=None,
+                   help="cheat: C,D[,ID,SEL,CHAR] after init_new_game (state 1)")
     return p.parse_args(argv)
 
 

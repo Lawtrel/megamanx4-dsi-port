@@ -45,6 +45,64 @@ static void check_new_frame(const X5SwitchResult *r, uint32_t sp_init,
     assert(frame[9] == 0u);
 }
 
+static uint8_t stack_pool[80][64] __attribute__((aligned(8)));
+
+static void test_scheduler_hash_and_reuse(void) {
+    uint32_t handles[63];
+    uint32_t persistent, hnew;
+    uint32_t sp;
+    X5SwitchResult *r;
+    unsigned i;
+
+    x5_tasks_reset();
+    persistent = OpenTh(addr32((const void *)&dummy_fn1),
+                        addr32(stack_pool[79] + 64), 0);
+    assert(persistent == 0x02F00100u);
+
+    /* Fill every remaining slot (main + 63 threads = 64 slots). */
+    for (i = 0; i < 62; i++) {
+        sp = addr32(stack_pool[i] + 64);
+        handles[i] = OpenTh(addr32((const void *)&dummy_fn2), sp, 0);
+        assert(handles[i] == 0x02F00200u + i * 0x100u);
+    }
+    /* One more OpenTh fails after consuming its TID. */
+    assert(OpenTh(addr32((const void *)&dummy_fn2),
+                  addr32(stack_pool[62] + 64), 0) == X5_INVALID_HANDLE);
+    /* Free slot of tid 2 (not persistent tid 1); next TID is 65. */
+    assert(CloseTh(handles[0]) == 1);
+    assert(CloseTh(handles[0]) == 0);
+    hnew = OpenTh(addr32((const void *)&dummy_fn1),
+                  addr32(stack_pool[62] + 64), 0);
+    assert(hnew == 0x02F00000u + 65u * 0x100u);
+    /* tid 1 and tid 65 coexist (would collide in a mod-64 table). */
+    {
+        uint32_t saved_main = addr32(stack_main + 1024);
+        uint32_t saved_t1 = addr32(stack_pool[79] + 32);
+        r = x5_sched_change(persistent, saved_main);
+        assert(r->launch_pc == (addr32((const void *)&dummy_fn1) | 1u));
+        r = x5_sched_change(X5_MAIN_HANDLE, saved_t1);
+        assert(r->sp == saved_main && r->retval == 1u);
+        r = x5_sched_change(hnew, saved_main);
+        assert(r->launch_pc == (addr32((const void *)&dummy_fn1) | 1u));
+        r = x5_sched_change(X5_MAIN_HANDLE, saved_t1);
+        assert(r->sp == saved_main && r->retval == 1u);
+    }
+    assert(CloseTh(hnew) == 1);
+    /* Heavy open/close churn with persistent slot alive (one free slot). */
+    for (i = 0; i < 300; i++) {
+        uint32_t h = OpenTh(addr32((const void *)&dummy_fn2),
+                            addr32(stack_pool[63] + 64), 0);
+        assert(h == 0x02F00000u + (66u + i) * 0x100u);
+        assert(CloseTh(h) == 1);
+        assert(CloseTh(h) == 0);
+    }
+    /* Every original handle is still resolvable except the freed ones. */
+    assert(CloseTh(persistent) == 1);
+    assert(CloseTh(persistent) == 0);
+    for (i = 1; i < 62; i++) assert(CloseTh(handles[i]) == 1);
+    for (i = 0; i < 62; i++) assert(CloseTh(handles[i]) == 0);
+}
+
 int main(void) {
     uint32_t sp_t1 = addr32(stack_t1 + sizeof(stack_t1));
     uint32_t sp_t2 = addr32(stack_t2 + sizeof(stack_t2));
@@ -150,6 +208,12 @@ int main(void) {
     r = x5_sched_change(X5_MAIN_HANDLE, saved_main_a);
     assert(r->sp == saved_main_a);
     assert(r->retval == 1u);
+
+    test_scheduler_hash_and_reuse();
+
+    /* Reset leaves the scheduler usable again after all churn. */
+    x5_tasks_reset();
+    assert(OpenTh(fn1, sp_t1, 0) == 0x02F00100u);
 
     printf("test_tasks_host: OK\n");
     return 0;

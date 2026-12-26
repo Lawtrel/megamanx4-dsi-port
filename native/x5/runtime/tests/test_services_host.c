@@ -97,32 +97,21 @@ int32_t x5svc_SsInit(void);
 int32_t x5svc_SsStart(void);
 int32_t x5svc_SsEnd(void);
 int32_t x5svc_SsQuit(void);
-int32_t x5svc_SpuGetKeyStatus(void);
-int32_t x5svc_SpuSetTransferMode(void);
+int32_t x5svc_SpuGetKeyStatus(uint32_t mask);
+int32_t x5svc_SpuSetTransferMode(int32_t mode);
 int32_t x5svc_SsSetMVol(void);
 int32_t x5svc_WaitEvent(void);
 int32_t x5svc__SpuIsInAllocateArea_(void);
 int32_t x5svc__spu_t(void);
 int32_t x5svc_dmy_SsContBankChange(void);
 int32_t x5svc_dmy_SsSetNrpnVabAttr19(void);
-int32_t x5svc_OpenEvent(void);
-int32_t x5svc_EnableEvent(void);
-int32_t x5svc_TestEvent(void);
 int32_t x5svc_ResetCallback(void);
 int32_t x5svc_InitCARD(void);
 int32_t x5svc_InitMemcards(void);
-int32_t x5svc__card_load(void);
 void *x5svc_memcpy(void *dst, const void *src, uint32_t n);
 void *x5svc_memset(void *dst, int32_t c, uint32_t n);
 char *x5svc_strcpy(char *dst, const char *src);
 int32_t x5svc_printf(void);
-int32_t x5svc_format(void);
-int32_t x5svc_open(void);
-int32_t x5svc_close(void);
-int32_t x5svc_read(void);
-int32_t x5svc_write(void);
-int32_t x5svc_firstfile(void);
-int32_t x5svc_nextfile(void);
 int32_t x5svc_rsin(int32_t a);
 int32_t x5svc_rcos(int32_t a);
 int32_t x5svc_ratan2(int32_t y, int32_t x);
@@ -157,19 +146,11 @@ static void test_reset_and_state(void) {
     assert(rd32(FAKE_HDR_ADDR + 20) == 0);
     assert(rd32(FAKE_HDR_ADDR + 24) == 0);
 
-    /* OpenEvent ids start at 1 and increment, reset restores 1. */
-    assert(x5svc_OpenEvent() == 1);
-    assert(x5svc_OpenEvent() == 2);
-    assert(x5svc_OpenEvent() == 3);
+    /* Event/card/open services now live in native/x5/content/x5_save.c. */
     x5_services_reset();
-    assert(x5svc_OpenEvent() == 1);
-
-    assert(x5svc_EnableEvent() == 1);
-    assert(x5svc_TestEvent() == 0);
     assert(x5svc_ResetCallback() == 0);
     assert(x5svc_InitCARD() == 0);
     assert(x5svc_InitMemcards() == 0);
-    assert(x5svc__card_load() == 0);
     assert(x5svc_ret0() == 0);
     assert(x5svc_PadInitDirect() == 0);
     assert(x5svc_PadStartCom() == 0);
@@ -190,9 +171,9 @@ static void test_reset_and_state(void) {
     assert(x5svc_DecDCToutCallback() == 0);
     assert(x5svc_DecDCTvlc() == 0);
     assert(x5svc_SsVabTransCompleted() == 1);
-    assert(x5svc_SsVabTransBodyPartly(1, 2, 0x12345678u) == 0x12345678);
-    assert(x5svc_SpuGetKeyStatus() == 0);
-    assert(x5svc_SpuSetTransferMode() == 0);
+    assert(x5svc_SsVabTransBodyPartly(1, 2, 0x12345678u) == -1);
+    assert(x5svc_SpuGetKeyStatus(1) == 0);
+    assert(x5svc_SpuSetTransferMode(0) == 0);
     assert(x5svc_SsSetMVol() == 0);
     assert(x5svc_WaitEvent() == 0);
     assert(x5svc__SpuIsInAllocateArea_() == 0);
@@ -233,6 +214,135 @@ static void test_stream(void) {
     assert(rd32(FAKE_HDR_ADDR + 8) == 1);
 }
 
+static void test_memcpy_bounds(void) {
+    uint8_t ref[128], dst[128];
+    char srcbuf[5000], dstbuf[5000];
+    unsigned i, off, soff, len;
+
+    /* All alignments and lengths, with guard bytes around dst. */
+    for (i = 0; i < sizeof(ref); i++) ref[i] = (uint8_t)(i * 17u + 3u);
+    for (soff = 0; soff < 8; soff++) {
+        for (off = 0; off < 8; off++) {
+            for (len = 0; len <= 72; len++) {
+                for (i = 0; i < sizeof(dst); i++) dst[i] = 0xA5;
+                assert(x5svc_memcpy(dst + off, ref + soff, len) == dst + off);
+                for (i = 0; i < off; i++) assert(dst[i] == 0xA5);
+                for (i = 0; i < len; i++) {
+                    assert(dst[off + i] == ref[soff + i]);
+                }
+                for (i = off + len; i < sizeof(dst); i++)
+                    assert(dst[i] == 0xA5);
+            }
+        }
+    }
+
+    /* Overlapping copies behave like the emulator snapshot / memmove. */
+    for (off = 1; off <= 7; off++) {
+        for (len = 1; len <= 96; len++) {
+            uint8_t a[160], b[160];
+            for (i = 0; i < sizeof(a); i++)
+                a[i] = b[i] = (uint8_t)(i * 29u + 1u);
+            memmove(a + off, a, len);
+            assert(x5svc_memcpy(b + off, b, len) == b + off);
+            assert(memcmp(a, b, sizeof(a)) == 0);
+
+            for (i = 0; i < sizeof(a); i++)
+                a[i] = b[i] = (uint8_t)(i * 31u + 2u);
+            memmove(a, a + off, len);
+            assert(x5svc_memcpy(b, b + off, len) == b);
+            assert(memcmp(a, b, sizeof(a)) == 0);
+        }
+    }
+
+    /* memset alignments/lengths including non-zero fill byte. */
+    for (off = 0; off < 8; off++) {
+        for (len = 0; len <= 72; len++) {
+            for (i = 0; i < sizeof(dst); i++) dst[i] = 0x5A;
+            assert(x5svc_memset(dst + off, 0x1234, len) == dst + off);
+            for (i = 0; i < off; i++) assert(dst[i] == 0x5A);
+            for (i = 0; i < len; i++) assert(dst[off + i] == 0x34);
+            for (i = off + len; i < sizeof(dst); i++) assert(dst[i] == 0x5A);
+        }
+    }
+
+    /* strcpy stops at NUL and caps at 4096 bytes when unterminated. */
+    memset(dstbuf, 0xCC, sizeof(dstbuf));
+    assert(x5svc_strcpy(dstbuf + 1, "ABCDEFGHIJKLMNOP") == dstbuf + 1);
+    assert(memcmp(dstbuf + 1, "ABCDEFGHIJKLMNOP", 17) == 0);
+    assert(dstbuf[0] == (char)0xCC);
+    memset(srcbuf, 'Q', sizeof(srcbuf));
+    memset(dstbuf, 0xCC, sizeof(dstbuf));
+    assert(x5svc_strcpy(dstbuf, srcbuf) == dstbuf);
+    for (i = 0; i < 4096; i++) assert(dstbuf[i] == 'Q');
+    assert(dstbuf[4096] == (char)0xCC);
+    /* Aligned fast path with NUL inside the first word. */
+    {
+        char cbuf[32];
+        assert(x5svc_strcpy(cbuf, "abc") == cbuf);
+        assert(strcmp(cbuf, "abc") == 0);
+        assert(x5svc_strcpy(cbuf, "abcdefgh") == cbuf);
+        assert(strcmp(cbuf, "abcdefgh") == 0);
+    }
+    /* Overlapping strcpy behaves like the emulator snapshot (memmove). */
+    for (off = 1; off <= 7; off++) {
+        char snap[64];
+        unsigned k;
+        for (k = 0; k < 48; k++) srcbuf[k] = (char)('A' + (k % 26u));
+        srcbuf[32] = 0;
+        for (k = 0; k < 64; k++) dstbuf[k] = (char)0xCC;
+        memcpy(dstbuf, srcbuf, 48);
+        memcpy(snap, dstbuf, sizeof(snap));
+        memcpy(snap + off, srcbuf, 33);
+        assert(x5svc_strcpy(dstbuf + off, dstbuf) == dstbuf + off);
+        assert(memcmp(dstbuf, snap, sizeof(snap)) == 0);
+
+        for (k = 0; k < 64; k++) dstbuf[k] = (char)0xCC;
+        memcpy(dstbuf + off, srcbuf, 48);
+        memcpy(snap, dstbuf, sizeof(snap));
+        memcpy(snap, srcbuf, 33);
+        assert(x5svc_strcpy(dstbuf, dstbuf + off) == dstbuf);
+        assert(memcmp(dstbuf, snap, sizeof(snap)) == 0);
+    }
+}
+
+static void test_ratan2_exhaustive(void) {
+    int x, y;
+    uint32_t seed = 0x12345678u;
+    unsigned n;
+    for (y = -64; y <= 64; y++) {
+        for (x = -64; x <= 64; x++) {
+            int32_t exp = (int32_t)((uint32_t)llround(
+                atan2((double)y, (double)x) * 4096.0 / (2.0 * M_PI)) & 0xFFFu);
+            assert(x5svc_ratan2(y, x) == exp);
+        }
+    }
+    for (n = 0; n < 200000u; n++) {
+        seed = seed * 1664525u + 1013904223u;
+        y = (int32_t)seed;
+        seed = seed * 1664525u + 1013904223u;
+        x = (int32_t)seed;
+        {
+            int32_t exp = (int32_t)((uint32_t)llround(
+                atan2((double)y, (double)x) * 4096.0 / (2.0 * M_PI)) & 0xFFFu);
+            int32_t got = x5svc_ratan2(y, x);
+            if (got != exp) {
+                printf("ratan2 mismatch y=%d x=%d got=%d exp=%d\n", y, x, got, exp);
+                assert(0);
+            }
+        }
+    }
+    assert(x5svc_ratan2(0, 0) == 0);
+    assert(x5svc_ratan2(0, INT32_MIN) == 2048);
+    assert(x5svc_ratan2(0, INT32_MAX) == 0);
+    assert(x5svc_ratan2(INT32_MAX, 0) == 1024);
+    assert(x5svc_ratan2(INT32_MIN, 0) == 3072);
+    assert(x5svc_ratan2(INT32_MIN, INT32_MIN) == 2560); /* -135 deg */
+    assert(x5svc_ratan2(INT32_MAX, INT32_MIN) == 1536); /* +135 deg */
+    /* Near-boundary slope that forces the exact libm fallback. */
+    assert(x5svc_ratan2(70, -187) == (int32_t)((uint32_t)llround(
+        atan2((double)70, (double)-187) * 4096.0 / (2.0 * M_PI)) & 0xFFFu));
+}
+
 static void test_vag_and_libc_math(void) {
     volatile uint8_t *vag = (volatile uint8_t *)(uintptr_t)TEST_SCRATCH;
     uint8_t a[32], b[32];
@@ -257,15 +367,9 @@ static void test_vag_and_libc_math(void) {
     memset(s, 'X', sizeof(s));
     assert(x5svc_strcpy(s, "Mega Man X5") == s);
     assert(strcmp(s, "Mega Man X5") == 0);
+    test_memcpy_bounds();
 
     assert(x5svc_printf() == 0);
-    assert(x5svc_format() == 0);
-    assert(x5svc_open() == -1);
-    assert(x5svc_close() == 0);
-    assert(x5svc_read() == 0);
-    assert(x5svc_write() == 0);
-    assert(x5svc_firstfile() == 0);
-    assert(x5svc_nextfile() == 0);
 
     assert(x5svc_rsin(0) == 0);
     assert(x5svc_rcos(0) == 4096);
@@ -290,6 +394,21 @@ static void test_vag_and_libc_math(void) {
         assert((uint32_t)x5svc_rcos(a_v) == (uint32_t)exp_c);
         assert(x5svc_ratan2(y, xv) == exp_a);
     }
+    /* Full 4096-entry Q12 table parity with emulator.py math. */
+    {
+        int av;
+        for (av = -4096; av <= 4096; av++) {
+            int32_t es = (int32_t)llround(sin((double)av * 2.0 * M_PI / 4096.0) * 4096.0);
+            int32_t ec = (int32_t)llround(cos((double)av * 2.0 * M_PI / 4096.0) * 4096.0);
+            assert((uint32_t)x5svc_rsin(av) == (uint32_t)es);
+            assert((uint32_t)x5svc_rcos(av) == (uint32_t)ec);
+        }
+        assert((uint32_t)x5svc_rsin(INT32_MIN) ==
+               (uint32_t)x5svc_rsin(INT32_MIN & 4095));
+        assert((uint32_t)x5svc_rcos(INT32_MAX) ==
+               (uint32_t)x5svc_rcos(INT32_MAX & 4095));
+    }
+    test_ratan2_exhaustive();
 }
 
 static void reset_vsync_state(void) {

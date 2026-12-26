@@ -27,10 +27,12 @@
     .global x5svc_VSync
 VSync:
 x5svc_VSync:
-    /* Reserve the trailing pad word first so the saved frame layout is
-     * [r4..r11, lr, pad] (40 bytes, 8-byte aligned SP for calls). */
+    /* Common path (no CD callback) only needs LR preserved; r4-r11 are
+     * callee-saved by x5_vsync_step so the full continuation is materialised
+     * on x5_vsync_stack only when x5_vsync_step actually returns a callback.
+     * The pad word keeps SP 8-byte aligned for the call. */
     sub sp, sp, #4
-    push {r4-r11, lr}
+    push {lr}
     cmp r0, #0
     bge .Lvsync_advance
 
@@ -55,32 +57,20 @@ x5svc_VSync:
     str r3, [r1]
     ldr r1, =x5_vsync_stack
     add r1, r1, r2, lsl #6           /* entry size = 64 bytes */
-    add r2, sp, #40
-    str r2, [r1, #0]                 /* caller SP */
-    ldr r2, [sp, #32]
-    str r2, [r1, #4]                 /* saved LR */
-    ldr r2, [sp, #0]
-    str r2, [r1, #8]                 /* r4 */
-    ldr r2, [sp, #4]
-    str r2, [r1, #12]                /* r5 */
-    ldr r2, [sp, #8]
-    str r2, [r1, #16]                /* r6 */
-    ldr r2, [sp, #12]
-    str r2, [r1, #20]                /* r7 */
-    ldr r2, [sp, #16]
-    str r2, [r1, #24]                /* r8 */
-    ldr r2, [sp, #20]
-    str r2, [r1, #28]                /* r9 */
-    ldr r2, [sp, #24]
-    str r2, [r1, #32]                /* r10 */
-    ldr r2, [sp, #28]
-    str r2, [r1, #36]                /* r11 */
+    add r2, r1, #8
+    stmia r2, {r4-r11}               /* r4..r11 -> entry +8..+36 */
+    add r2, sp, #8                   /* caller SP (entry was S-8) */
+    str r2, [r1, #0]
+    ldr r2, [sp, #0]                 /* saved LR */
+    str r2, [r1, #4]
+    mrs r2, cpsr                     /* preserve caller IRQ/FIQ mode bits */
+    str r2, [r1, #40]
     b .Lx5_invoke_cb_r12
 
 .Lvsync_return_zero:
     mov r0, #0
 .Lvsync_epilogue:
-    pop {r4-r11, lr}
+    pop {lr}
     add sp, sp, #4
     bx lr
     .size VSync, . - VSync
@@ -146,6 +136,8 @@ x5_cb_trampoline_arm:
     ldr r10, [r1, #32]
     ldr r11, [r1, #36]
     ldr sp, [r1, #0]
+    ldr r2, [r1, #40]
+    msr cpsr_c, r2
     mov r0, #0
     bx lr
 

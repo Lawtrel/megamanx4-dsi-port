@@ -262,9 +262,12 @@ def resolve_word(item, ovl, module_key):
     if wkind == "raw" and val == 0x80010004:
         return "0x%08X" % val, "bit_pattern"
     if val == 0x80030200:
-        return "func_800300F0 + 0x110", "main_sym_plus"
+        # ovl00 D_800FAC90 / ovl01 D_800FCC1C byte tables; not pointers
+        # (config/us/shift/not_pointers.txt).
+        return "0x%08X" % val, "bit_pattern"
     if val == 0x80041514:
-        return "try_start_f_splasher + 0x24", "main_sym_plus"
+        # ovl07 byte run at 800FFD7C; not a pointer (not_pointers.txt).
+        return "0x%08X" % val, "bit_pattern"
     if expr == "D_80010004 + 0x1":
         return "D_80010004 + 1", "main_sym_plus"
     if ovl == "main":

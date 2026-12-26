@@ -39,15 +39,31 @@ uint32_t x5_frame_count(void) {
     return x5_frame;
 }
 
-/* Write the PS1-style pad buffer read by the game at D_800D51A0:
- * [0x00, 0x41, ~(b>>8), ~b] with b = x5_pad_read_buttons(0). */
-void x5_pad_update_frame(uint32_t frame) {
-    uint32_t b = x5_pad_read_buttons(0);
+/* Strong definition lives in x5_audio.c; the weak default keeps host and
+ * Unicorn tests that link x5_frame.c alone self-contained. */
+void x5_audio_frame_tick(uint32_t frame);
+__attribute__((weak))
+void x5_audio_frame_tick(uint32_t frame) {
     (void)frame;
+}
+static void x5_call_audio_tick(uint32_t frame) {
+    void (*volatile fn)(uint32_t) = x5_audio_frame_tick;
+    fn(frame);
+}
+
+static void x5_pad_update_inline(void) {
+    uint32_t b = x5_pad_read_buttons(0);
     D_800D51A0[0] = 0x00;
     D_800D51A0[1] = 0x41;
     D_800D51A0[2] = (uint8_t)(~(b >> 8) & 0xFFu);
     D_800D51A0[3] = (uint8_t)(~b & 0xFFu);
+}
+
+/* Write the PS1-style pad buffer read by the game at D_800D51A0:
+ * [0x00, 0x41, ~(b>>8), ~b] with b = x5_pad_read_buttons(0). */
+void x5_pad_update_frame(uint32_t frame) {
+    (void)frame;
+    x5_pad_update_inline();
 }
 
 /* Advance frames for VSync(mode >= 0); returns a pending CD callback address
@@ -59,16 +75,24 @@ uint32_t x5_vsync_step(int32_t mode) {
 
     if (mode < 0) return 0;
     frames = (mode == 0) ? 1u : (uint32_t)mode;
-    if (frames == 0) return 0;
 
-    for (i = 0; i < frames; i++) {
+    if (__builtin_expect(frames == 1u, 1)) {
         x5_frame++;
-        x5_pad_update_frame(x5_frame);
+        x5_pad_update_inline();
+        x5_call_audio_tick(x5_frame);
         x5_present_hook(x5_frame, mode);
         x5_cb_budget++;
+    } else {
+        for (i = 0; i < frames; i++) {
+            x5_frame++;
+            x5_pad_update_inline();
+            x5_call_audio_tick(x5_frame);
+            x5_present_hook(x5_frame, mode);
+            x5_cb_budget++;
+        }
     }
 
-    if (x5_cd_callback_pending() && x5_cb_budget > 0) {
+    if (__builtin_expect(x5_cd_callback_pending(), 0) && x5_cb_budget > 0) {
         uintptr_t cb = x5_cd_callback_get();
         if (cb) {
             x5_cb_budget--;

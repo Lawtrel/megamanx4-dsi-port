@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "x5_psx.h"
+#include "x5_services.h"
+#include "x5_audio.h"
 #include "memory_map.h"
 
 #define CD_LBA_DAT          26u
@@ -23,6 +25,7 @@
 #define CD_BIN_MEMBERS      59u
 #define CD_SECTOR_BYTES     2352u
 #define CD_DATA_BYTES       2048u
+#define CD_DATA_OFFSET      24u
 #define CD_CACHE_SLOTS      4u
 
 extern volatile uint32_t D_800E5A30;
@@ -40,6 +43,7 @@ typedef struct {
     uint8_t sector_buf[CD_SECTOR_BYTES];
     uint8_t last_intr;
     uint8_t last_result;
+    uint8_t last_result_buf[8]; /* PSY-Q CD_sync copies 8 result bytes */
     uint8_t status;
     uint32_t pos_lba;
     uint8_t pos_raw[4];
@@ -59,6 +63,10 @@ typedef struct {
     int toc_valid;
     int32_t toc_off[CD_BIN_MEMBERS];
     int32_t toc_size[CD_BIN_MEMBERS];
+
+    int sizes_valid;
+    uint32_t size_dat;
+    uint32_t size_bin;
 } X5CdState;
 
 static X5CdState cd = {
@@ -73,14 +81,11 @@ static uint8_t cd_cache_valid[CD_CACHE_SLOTS];
 /* ------------------------------------------------------------- helpers -- */
 
 static void cd_zero(void *p, size_t n) {
-    uint8_t *d = (uint8_t *)p;
-    while (n--) *d++ = 0;
+    if (n) x5svc_memset(p, 0, (uint32_t)n);
 }
 
 static void cd_copy(void *dst, const void *src, size_t n) {
-    uint8_t *d = (uint8_t *)dst;
-    const uint8_t *s = (const uint8_t *)src;
-    while (n--) *d++ = *s++;
+    if (n) x5svc_memcpy(dst, src, (uint32_t)n);
 }
 
 static uint8_t cd_rd8(const void *p) {
@@ -101,12 +106,23 @@ static uint32_t cd_bcd_dec(uint8_t v) {
 }
 
 static void cd_msf_bcd(uint64_t frames, uint8_t out[3]) {
-    uint64_t f = frames % 75u;
-    uint64_t s = (frames / 75u) % 60u;
-    uint64_t m = (frames / 75u / 60u) % 100u;
-    out[0] = cd_bcd_enc((uint32_t)m);
-    out[1] = cd_bcd_enc((uint32_t)s);
-    out[2] = cd_bcd_enc((uint32_t)f);
+    uint32_t f, s, m;
+    if (frames <= 0xFFFFFFFFu) {
+        uint32_t t = (uint32_t)frames;
+        f = t % 75u;
+        t /= 75u;
+        s = t % 60u;
+        m = (t / 60u) % 100u;
+    } else {
+        uint64_t t = frames;
+        f = (uint32_t)(t % 75u);
+        t /= 75u;
+        s = (uint32_t)(t % 60u);
+        m = (uint32_t)((t / 60u) % 100u);
+    }
+    out[0] = cd_bcd_enc(m);
+    out[1] = cd_bcd_enc(s);
+    out[2] = cd_bcd_enc(f);
 }
 
 static void cd_pos_bcd(uint32_t lba, uint8_t out[4]) {
@@ -177,6 +193,14 @@ int x5_cd_preload_overlay(uint32_t idx, uint32_t dest,
 
 /* --------------------------------------------------------- sector I/O -- */
 
+static void cd_ensure_sizes(void) {
+    if (!cd.sizes_valid) {
+        cd.size_dat = cd_size_or("ROCK_X5.DAT", CD_SIZE_DAT);
+        cd.size_bin = cd_size_or("ROCK_X5.BIN", CD_SIZE_BIN);
+        cd.sizes_valid = 1;
+    }
+}
+
 void x5_cd_cache_invalidate(void) {
     unsigned i;
     for (i = 0; i < CD_CACHE_SLOTS; i++) {
@@ -185,15 +209,20 @@ void x5_cd_cache_invalidate(void) {
     }
 }
 
-static void cd_make_sector(uint32_t lba, const uint8_t data[CD_DATA_BYTES],
-                           uint8_t sec[CD_SECTOR_BYTES]) {
-    static const uint8_t subhdr[8] = { 0x00, 0x00, 0x08, 0x00,
-                                       0x00, 0x00, 0x08, 0x00 };
-    cd_zero(sec, CD_SECTOR_BYTES);
+static void cd_fill_header(uint32_t lba, uint8_t sec[CD_SECTOR_BYTES]) {
+    cd_zero(sec, 12u);
     cd_msf_bcd((uint64_t)lba + 150u, &sec[12]);
     sec[15] = 2;
-    cd_copy(&sec[16], subhdr, sizeof(subhdr));
-    cd_copy(&sec[24], data, CD_DATA_BYTES);
+    sec[16] = 0x00;
+    sec[17] = 0x00;
+    sec[18] = 0x08;
+    sec[19] = 0x00;
+    sec[20] = 0x00;
+    sec[21] = 0x00;
+    sec[22] = 0x08;
+    sec[23] = 0x00;
+    cd_zero(&sec[CD_DATA_OFFSET + CD_DATA_BYTES],
+            CD_SECTOR_BYTES - CD_DATA_OFFSET - CD_DATA_BYTES);
 }
 
 static int cd_load_toc(void) {
@@ -217,47 +246,54 @@ static int cd_load_toc(void) {
 }
 
 static void cd_build_raw_sector(uint32_t lba, uint8_t sec[CD_SECTOR_BYTES]) {
-    uint8_t data[CD_DATA_BYTES];
-
     /* Preloaded ROCK_X5.BIN member: serve the native blob (zero-padded). */
     if (cd.member_active) {
         uint32_t msize = cd.member_msize;
-        uint32_t nsec = (msize + 2047u) / 2048u;
+        uint32_t nsec = (msize + 2047u) >> 11;
         if (lba >= cd.member_lba && (lba - cd.member_lba) < nsec) {
             uint64_t off = (uint64_t)(lba - cd.member_lba) * CD_DATA_BYTES;
-            cd_zero(data, sizeof(data));
+            cd_fill_header(lba, sec);
             if (cd.member_blob && off < (uint64_t)cd.member_blob_size) {
                 uint64_t left = (uint64_t)cd.member_blob_size - off;
                 uint32_t copy = left > CD_DATA_BYTES ? CD_DATA_BYTES : (uint32_t)left;
-                cd_copy(data, cd.member_blob + (uint32_t)off, copy);
+                cd_copy(&sec[CD_DATA_OFFSET],
+                        cd.member_blob + (uint32_t)off, copy);
+                if (copy < CD_DATA_BYTES)
+                    cd_zero(&sec[CD_DATA_OFFSET + copy],
+                            CD_DATA_BYTES - copy);
+            } else {
+                cd_zero(&sec[CD_DATA_OFFSET], CD_DATA_BYTES);
             }
-            cd_make_sector(lba, data, sec);
             return;
         }
     }
 
     /* ROCK_X5.DAT range. */
     {
-        uint32_t dat_size = cd_size_or("ROCK_X5.DAT", CD_SIZE_DAT);
-        uint64_t dat_end = (uint64_t)CD_LBA_DAT + ((uint64_t)dat_size / CD_DATA_BYTES);
+        uint64_t dat_end;
+        cd_ensure_sizes();
+        dat_end = (uint64_t)CD_LBA_DAT + ((uint64_t)cd.size_dat / CD_DATA_BYTES);
         if (lba >= CD_LBA_DAT && (uint64_t)lba < dat_end) {
             uint32_t off = (lba - CD_LBA_DAT) * CD_DATA_BYTES;
-            cd_zero(data, sizeof(data));
-            (void)x5_cd_fs_read("ROCK_X5.DAT", off, data, CD_DATA_BYTES);
-            cd_make_sector(lba, data, sec);
+            cd_fill_header(lba, sec);
+            cd_zero(&sec[CD_DATA_OFFSET], CD_DATA_BYTES);
+            (void)x5_cd_fs_read("ROCK_X5.DAT", off, &sec[CD_DATA_OFFSET],
+                                CD_DATA_BYTES);
             return;
         }
     }
 
     /* ROCK_X5.BIN range. */
     {
-        uint32_t bin_size = cd_size_or("ROCK_X5.BIN", CD_SIZE_BIN);
-        uint64_t bin_end = (uint64_t)CD_LBA_BIN + ((uint64_t)bin_size / CD_DATA_BYTES);
+        uint64_t bin_end;
+        cd_ensure_sizes();
+        bin_end = (uint64_t)CD_LBA_BIN + ((uint64_t)cd.size_bin / CD_DATA_BYTES);
         if (lba >= CD_LBA_BIN && (uint64_t)lba < bin_end) {
             uint32_t off = (lba - CD_LBA_BIN) * CD_DATA_BYTES;
-            cd_zero(data, sizeof(data));
-            (void)x5_cd_fs_read("ROCK_X5.BIN", off, data, CD_DATA_BYTES);
-            cd_make_sector(lba, data, sec);
+            cd_fill_header(lba, sec);
+            cd_zero(&sec[CD_DATA_OFFSET], CD_DATA_BYTES);
+            (void)x5_cd_fs_read("ROCK_X5.BIN", off, &sec[CD_DATA_OFFSET],
+                                CD_DATA_BYTES);
             return;
         }
     }
@@ -266,8 +302,8 @@ static void cd_build_raw_sector(uint32_t lba, uint8_t sec[CD_SECTOR_BYTES]) {
     if (x5_cd_disc_read_raw(lba, sec))
         return;
 
-    cd_zero(data, sizeof(data));
-    cd_make_sector(lba, data, sec);
+    cd_fill_header(lba, sec);
+    cd_zero(&sec[CD_DATA_OFFSET], CD_DATA_BYTES);
 }
 
 static void cd_raw_sector(uint32_t lba, uint8_t out[CD_SECTOR_BYTES]) {
@@ -283,9 +319,16 @@ static void cd_raw_sector(uint32_t lba, uint8_t out[CD_SECTOR_BYTES]) {
 }
 
 static void cd_raw_data(uint32_t lba, uint8_t out[CD_DATA_BYTES]) {
-    uint8_t sec[CD_SECTOR_BYTES];
-    cd_raw_sector(lba, sec);
-    cd_copy(out, &sec[24], CD_DATA_BYTES);
+    uint32_t slot = lba & (CD_CACHE_SLOTS - 1u);
+    uint8_t *slotbuf = cd_cache_data[slot];
+    if (cd_cache_valid[slot] && cd_cache_lba[slot] == lba) {
+        cd_copy(out, &slotbuf[CD_DATA_OFFSET], CD_DATA_BYTES);
+        return;
+    }
+    cd_build_raw_sector(lba, slotbuf);
+    cd_cache_lba[slot] = lba;
+    cd_cache_valid[slot] = 1;
+    cd_copy(out, &slotbuf[CD_DATA_OFFSET], CD_DATA_BYTES);
 }
 
 /* ------------------------------------------------------- CD state logic -- */
@@ -298,6 +341,7 @@ static void cd_setloc(const void *param) {
         cd.pos_raw[i] = b[i];
     }
     cd.pos_lba = (uint32_t)cd_pos_to_int_bytes(b);
+    x5_audio_cd_setloc(cd.pos_lba);
 }
 
 static void cd_start_read(uint8_t com) {
@@ -348,6 +392,7 @@ static void cd_pause(void) {
     cd.status = (uint8_t)(cd.status & (uint8_t)~0x60u);
     cd.last_intr = 2;
     cd.last_com = 9;
+    x5_audio_cd_pause();
 }
 
 static int cd_ready_impl(void *result) {
@@ -385,8 +430,36 @@ static int cd_getsector_impl(void *buf, uint32_t size_words) {
 }
 
 static int cd_sync_impl(void *result) {
-    if (result) cd_wr8(result, cd.last_result);
+    if (result) {
+        uint8_t *r = (uint8_t *)result;
+        unsigned i;
+        for (i = 0; i < 8; i++) cd_wr8(r + i, cd.last_result_buf[i]);
+    }
     return cd.last_intr;
+}
+
+static void cd_store_result(void *result, const uint8_t *src, unsigned n) {
+    unsigned i;
+    for (i = 0; i < 8; i++)
+        cd.last_result_buf[i] = (i < n) ? src[i] : 0u;
+    if (result) {
+        uint8_t *r = (uint8_t *)result;
+        for (i = 0; i < n; i++) cd_wr8(r + i, src[i]);
+    }
+}
+
+static void cd_locp_bytes(uint32_t lba, uint8_t out[8]) {
+    uint8_t rm[3], am[3];
+    cd_msf_bcd((uint64_t)lba, rm);
+    cd_msf_bcd((uint64_t)lba + 150u, am);
+    out[0] = 0x01;
+    out[1] = 0x01;
+    out[2] = rm[0];
+    out[3] = rm[1];
+    out[4] = rm[2];
+    out[5] = am[0];
+    out[6] = am[1];
+    out[7] = am[2];
 }
 
 static int cd_cw(uint32_t cmd, const void *param, void *result) {
@@ -395,73 +468,72 @@ static int cd_cw(uint32_t cmd, const void *param, void *result) {
     cd.last_intr = 2;
 
     switch (c) {
-    case 0x01: /* CdlNop / get status */
-        if (result) cd_wr8(result, cd.status);
+    case 0x01: { /* CdlNop / get status */
+        uint8_t b[8];
+        cd_zero(b, sizeof(b));
+        b[0] = cd.status;
+        cd_store_result(result, b, 1);
         return 1;
+    }
     case 0x02: /* CdlSetloc */
         if (param) cd_setloc(param);
         return 1;
     case 0x06: /* CdlReadN */
     case 0x1B: /* CdlReadS */
         cd_start_read(c);
+        if (c == 0x1B)
+            (void)x5_audio_cd_reads(cd.sector_number, cd.filter[1]);
         return 1;
-    case 0x09: /* CdlPause */
+    case 0x09: { /* CdlPause */
+        uint8_t b[8];
         cd_pause();
-        if (result) cd_wr8(result, cd.status);
+        cd_zero(b, sizeof(b));
+        b[0] = cd.status;
+        cd_store_result(result, b, 1);
         return 1;
+    }
     case 0x0D: /* CdlSetfilter */
         if (param) {
             cd.filter[0] = cd_rd8(param);
             cd.filter[1] = cd_rd8((const uint8_t *)param + 1);
+            x5_audio_cd_setfilter(cd.filter[0], cd.filter[1]);
         }
         return 1;
-    case 0x0E: /* CdlSetmode */
+    case 0x0E: { /* CdlSetmode: PSY-Q result byte is drive status, not mode */
+        uint8_t b[8];
         if (param) cd.mode = cd_rd8(param);
+        x5_audio_cd_setmode(cd.mode);
+        cd_zero(b, sizeof(b));
+        b[0] = cd.status;
+        cd_store_result(result, b, 1);
         return 1;
-    case 0x0F: /* CdlGetparam */
-        if (result) {
-            uint8_t *r = (uint8_t *)result;
-            cd_wr8(r + 0, cd.mode);
-            cd_wr8(r + 1, 0);
-            cd_wr8(r + 2, 0);
-            cd_wr8(r + 3, 0);
-        }
+    }
+    case 0x0F: { /* CdlGetparam */
+        uint8_t b[8];
+        cd_zero(b, sizeof(b));
+        b[0] = cd.mode;
+        cd_store_result(result, b, 4);
         return 1;
-    case 0x10: /* CdlGetlocL */
-        if (result) {
-            uint8_t *r = (uint8_t *)result;
-            if (cd.sector_valid) {
-                unsigned i;
-                for (i = 0; i < 8; i++) cd_wr8(r + i, cd.sector_buf[12 + i]);
-            } else {
-                uint8_t msf[3];
-                cd_msf_bcd((uint64_t)cd.pos_lba + 150u, msf);
-                cd_wr8(r + 0, msf[0]);
-                cd_wr8(r + 1, msf[1]);
-                cd_wr8(r + 2, msf[2]);
-                cd_wr8(r + 3, 2);
-                cd_wr8(r + 4, 0);
-                cd_wr8(r + 5, 0);
-                cd_wr8(r + 6, 8);
-                cd_wr8(r + 7, 0);
-            }
+    }
+    case 0x10: { /* CdlGetlocL */
+        uint8_t b[8];
+        if (cd.sector_valid) {
+            unsigned i;
+            for (i = 0; i < 8; i++) b[i] = cd.sector_buf[12 + i];
+        } else {
+            uint8_t msf[3];
+            cd_msf_bcd((uint64_t)cd.pos_lba + 150u, msf);
+            b[0] = msf[0]; b[1] = msf[1]; b[2] = msf[2];
+            b[3] = 2; b[4] = 0; b[5] = 0; b[6] = 8; b[7] = 0;
         }
+        cd_store_result(result, b, 8);
         return 1;
-    case 0x11: { /* CdlGetlocP */
-        if (result) {
-            uint8_t *r = (uint8_t *)result;
-            uint8_t rm[3], am[3];
-            cd_msf_bcd((uint64_t)cd.pos_lba, rm);
-            cd_msf_bcd((uint64_t)cd.pos_lba + 150u, am);
-            cd_wr8(r + 0, 0x01);
-            cd_wr8(r + 1, 0x01);
-            cd_wr8(r + 2, rm[0]);
-            cd_wr8(r + 3, rm[1]);
-            cd_wr8(r + 4, rm[2]);
-            cd_wr8(r + 5, am[0]);
-            cd_wr8(r + 6, am[1]);
-            cd_wr8(r + 7, am[2]);
-        }
+    }
+    case 0x11: { /* CdlGetlocP: PSY-Q copies this 8-byte result on CdSync */
+        uint8_t b[8];
+        uint32_t pos = x5_audio_cd_position();
+        cd_locp_bytes(pos ? pos : cd.pos_lba, b);
+        cd_store_result(result, b, 8);
         return 1;
     }
     case 0x15: /* CdlSeekL */
@@ -491,6 +563,8 @@ int32_t CdReset(void) {
     cd.sector_valid = 0;
     cd.status = 0;
     cd.last_intr = 2;
+    cd_zero(cd.last_result_buf, sizeof(cd.last_result_buf));
+    x5_audio_cd_pause();
     x5_cd_cache_invalidate();
     return 1;
 }
@@ -506,7 +580,10 @@ int32_t CdControlF(uint32_t cmd, const void *param) {
 int32_t CdControlB(uint32_t cmd, const void *param, void *result) {
     if (!cd_cw(cmd, param, result))
         return 0;
-    return (cd_sync_impl(result) == 2) ? 1 : 0;
+    /* PSY-Q CdControlB callers (e.g. get_cd_status) often pass a single
+     * u8 buffer; only CdSync copies the full 8-byte result block. */
+    if (result) cd_wr8(result, cd.last_result_buf[0]);
+    return (cd.last_intr == 2) ? 1 : 0;
 }
 
 int32_t CdReady(int32_t mode, void *result) {
@@ -527,7 +604,8 @@ int32_t CdLastCom(void) {
     return (int32_t)cd.last_com;
 }
 
-int32_t CdMix(void) {
+int32_t CdMix(const uint8_t *vol) {
+    x5_audio_cd_mix(vol);
     return 1;
 }
 
@@ -554,6 +632,7 @@ int32_t CdRead(int32_t sectors, void *buf, int32_t mode) {
 
 int32_t CdRead2(int32_t mode) {
     (void)mode;
+    x5_audio_cd_pause();
     cd.last_com = 6;
     cd.sector_number = cd.pos_lba;
     cd.sector_valid = 0;
@@ -610,9 +689,18 @@ int32_t CdSearchFile(void *fp, const char *name) {
     if (fp) {
         uint8_t *f = (uint8_t *)fp;
         uint8_t posb[4];
-        uint32_t size = cd_size_or(hit->tag, hit->size);
+        uint32_t size;
         unsigned n = 0;
         unsigned j;
+        if (hit == &table[0]) {
+            cd_ensure_sizes();
+            size = cd.size_dat;
+        } else if (hit == &table[1]) {
+            cd_ensure_sizes();
+            size = cd.size_bin;
+        } else {
+            size = cd_size_or(hit->tag, hit->size);
+        }
         cd_pos_bcd(hit->lba, posb);
         for (j = 0; j < 4; j++) cd_wr8(f + j, posb[j]);
         cd_wr8(f + 4, (uint8_t)(size & 0xFFu));

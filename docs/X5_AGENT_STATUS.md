@@ -86,3 +86,97 @@ python3 native/build_x4x5.py --credits-test --auto-frames 200 \
 - Saves/progressão: X5 não persiste (serviços de cartão retornam 0); X4 salva
   apenas em modo NTR/FAT (em DSi HLE o FAT é pulado para evitar travamento).
 - `referencias/mmx5-decomp` permanece somente leitura; sem commits no repo.
+
+## Fase de desempenho X5 standalone (2026-12-24)
+
+Objetivo: X5 standalone a 60 fps no ARM9 do DSi antes de retomar a transição
+X4→X5. Resultado parcial: grande ganho (≈19 fps → ≈39–49 fps no melonDS DSi
+HLE, build instrumentado), mas **ainda acima do orçamento de 16,67 ms/frame
+para 60 fps constantes**.
+
+### Otimizações integradas
+
+- Renderer (`native/x5/render/`):
+  - cache de tiles 16×16 decodificados (2048 entradas em RAM fixa
+    `0x02640000..`, arena com `_Static_assert`), metadados `TileKey`
+    intercalados, `PalCache` com hash de paleta e tabela par/`mask2`;
+  - `TileDecode4Fast` decodifica 4bpp alinhado sem wrap usando tabela de pares
+    (2 pixels/store); `TileBlit16` copia linhas opacas com `LDM/STM` (struct
+    `TileRow32`) e linhas parciais com máscaras branchy + caminho denso
+    `LDM/STM`; `0x7D/0x65` têm fast path de clip sem ramificações;
+  - `DrawOTag`, `ClearOTagR`, `PutDrawEnv`, `PutDispEnv`, `Draw_ClearImage`,
+    `Draw_LoadImage/Store/Move`, `TileCells*`, `TileGeoInit` em ARM;
+  - `Draw_ClearImage`/`FillRowOpaque` desenrolado (8 words), clear do
+    framebuffer ~3,46 → 1,19–1,26 ms;
+  - `LoadImage` compara o destino antes de escrever/invalidar: uploads
+    idênticos viram no-op (2 de ~4 strips/frame são iguais no estágio);
+  - `TileGeoInit` rastreia a faixa exata de 4 words/fonte do tile 4bpp
+    (menos invalidações falsas);
+  - `RasterRawRectAxis` reconhece os quads `0x2D` eixo-alinhados (todos os
+    observados) e interpola UV com passo incremental em 1,3 ms/frame;
+  - `BlendRowABR` SWAR para retângulos semi-transparentes ABR 1/2/3;
+  - apresentação DS com `dmaCopyWords` (32 bits; DMA 3,04 → 1,52 ms).
+- Runtime (`native/x5/runtime/`): serviços PSY-Q otimizados (memcpy/memset/
+  strcpy ARM, rsin/rcos Q12, ratan2 inteiro, scheduler com hash, frame/pad/CD
+  mais rápidos); carregamento lazy dos 59 overlays e chunks de 64 KiB no
+  NitroFS (boot ~786 → ~317 ms).
+- Jogo (`native/build_x5_gamecore.py`): módulo **main** compilado `-O3`
+  (overlays permanecem `-Os` para caber nos slots de 128 KiB; layout estável,
+  `layout_ok=True`). `REST` caiu ~2,20 → ~1,75 ms/frame.
+- Compilação do renderer em ARM `-O3` no `build_x5_runtime.py`/bench.
+
+### Medições (melonDS DSi HLE, timers de hardware, `native/x5/bench/`)
+
+- Baseline (`2a6d3aa`): ~52,5 ms/iteração (~19,4 fps); DrawOTag 30,7 ms
+  (sprite 0x7D 21,8 ms, 0x2D 6,8 ms), present 15,9 ms (conversão 6,9 + wait
+  5,8 + DMA 3,0), clear 3,46 ms, REST 2,2 ms.
+- Otimizado (build instrumentado): janela estável de gameplay ~20–21 ms de
+  intervalo (~47–50 fps), média acumulada ~23,4 ms (~39–43 fps); trabalho por
+  frame ~18 ms. Componentes típicos: 0x7D ~8,8–9,1 ms, 0x2D ~1,3 ms,
+  clear ~1,2 ms, conversão 320×240→256×192 ~2,0–2,2 ms, DMA 96 KiB ~1,52 ms,
+  REST ~1,75 ms. Relatório completo em `native/x5/bench/PERF_REPORT.md`.
+- Validação visual standalone (auto-input em build de teste): boot NitroFS,
+  logos, cutscene, título, “PRESS START BUTTON” e estágio renderizando.
+  ROM standalone final: `C:\Users\Administrator\mmx5_dsi.nds`
+  (52.796.416 bytes), sem flags de debug/auto-input.
+
+### Pendências
+
+- **60 fps ainda não atingido**: o gargalo restante é o renderizador software
+  PS1 (≈10 ms/frame) + conversão/DMA/apresentação e clear (~5 ms). O próximo
+  passo indicado é migrar o compositor para o GPU 3D do DS (arquitetura do X4
+  em `native/dsi/n06_gpu.c`/`x4_video.c`) ou renderizar num framebuffer nativo
+  256×192 mapeado na grade 5:4.
+- Teste em DSi físico, saves e áudio PCM continuam pendentes; transição
+  X4→X5 não foi revalidada nesta fase (por instrução, fica para depois do 60 fps).
+
+## Atualização 25/12 — standalone completo com conteúdo/PCM
+
+- **ROM final standalone**: `C:\Users\Administrator\mmx5_dsi.nds`,
+  432.551.936 B, SHA-256
+  `4a69ce7aa9e3a53e0f9f74ed56359a9053557545590674a80eed05d884b94dbf`,
+  com 31 faixas PCM 18,9 kHz (`x5m00..1e.pcm` na raiz), 5 arquivos de filmes
+  em `movies/`, 62 arquivos core e overlays em layout imagem/código separado.
+- **Áudio PCM integrado**: `x5_audio.c`/`x5_spu.c` (VAB/ADPCM/ADSR/SEP/Maxmod
+  stream 18,9 kHz) compilados e ligados; música via NitroFS confirmada no
+  melonDS (`M tr=2 id=64 sz=12993120`); `Ss*/Spu*/SsSep*` reais no bind table.
+- **Save**: `x5_save.c` integrado (journal duplo + fallback RAM). O ROM final
+  foi empacotado sem `--save-fat` porque `fatInitDefault()` prende no melonDS
+  DSi HLE sem imagem SD; a flag `--save-fat` ativa persistência em `sd:/mmx5`
+  para o cartão físico.
+- **Bugs corrigidos nesta rodada**:
+  - hitbox nula em `get_tile_attr_bottom/top/below` (fase 7 / READY);
+  - `CdControlB` copiando 8 bytes em buffers de 1 byte (crash título→atração);
+  - tabelas de bytes `0x80030200`/`0x80041514` corrompidas pelo conversor de
+    dados (ovl00/01/07; crash do demo de atração em f7219);
+  - `stop_sound` com grupo de som nulo (data abort no demo em f7751).
+- **Validação**: testes host runtime/render/3D/save OK; Unicorn 20 combinações
+  de fase + atração 9500 frames sem crash; melonDS DSi HLE final ocioso 160 s
+  sem crash (título/atração/READY) e build debug com auto-input 105 s com
+  estágio 0, áudio ativo e 3D GPU path em ~99% dos frames.
+- **Pendências**: medir fps no DSi físico (no melonDS com rasterizador 3D por
+  software e JIT off a fase 0 ficou em ~20–28 fps apresentados, com custo ARM9
+  puro ~3 ms/iteração); testar save FAT com SD; reproduzir filmes (hoje HLE
+  `StGetNext` pula); validar fases/chefes/finais no hardware; retomar
+  integração X4→X5 (tamanho do ROM integrado com todo o conteúdo X5 passa de
+  700 MB — precisará compactar/reduzir áudio).

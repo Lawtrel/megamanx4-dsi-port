@@ -18,9 +18,7 @@ ChangeTh:
     push {r4-r11, lr}
     mov r1, sp
     bl x5_sched_change
-    ldr r1, [r0, #0]
-    ldr r2, [r0, #4]
-    ldr r3, [r0, #8]
+    ldmia r0, {r1, r2, r3}
     mov sp, r1
     ldmia sp!, {r4-r11, lr}
     add sp, sp, #4
@@ -41,9 +39,7 @@ ChangeTh:
     .type x5_exit_entry, %function
 x5_exit_entry:
     bl x5_sched_exit
-    ldr r1, [r0, #0]
-    ldr r2, [r0, #4]
-    ldr r3, [r0, #8]
+    ldmia r0, {r1, r2, r3}
     mov sp, r1
     ldmia sp!, {r4-r11, lr}
     add sp, sp, #4

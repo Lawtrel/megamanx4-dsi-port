@@ -174,6 +174,18 @@ ABS_PATCHES = {
         ("read_rock_bin_member(0x27, 0x800FA000);",
          "read_rock_bin_member(0x27, (s32)g_ovl_b_vram);", 1),
     ],
+    "main/func_8005388C.c": [
+        ("                    apply_object_motion();\n",
+         "                    apply_object_motion(obj);\n", 1),
+    ],
+    "main/func_800203F0.c": [
+        # US: D_80091D60 (0x80091D60) spans 204 words up to D_80092090
+        # (168 words to 0x80092000 plus the 0x90-byte tail); the original
+        # 168-word array overflowed into the next BSS globals (clobbering
+        # g_tilemap_layer_stride -> tilemap copies overwrote D_8009E794).
+        ("#define TAIL_WORDS 146", "#define TAIL_WORDS 204", 1),
+        ("#define TAIL_WORDS 168", "#define TAIL_WORDS 204", 1),
+    ],
     "main/func_80050C60.c": [
         ("void func_80050C60() {", "void func_80050C60(u8* a0) {", 1),
         ("    u8* a0;\n    u8* arg0 = a0;", "    u8* arg0 = a0;", 1),
@@ -199,6 +211,24 @@ ABS_PATCHES = {
     ],
     "rockx5/ovl02/800F2DF0.c": [
         ("        func_80032CEC();\n    }", "        func_80032CEC(a0);\n    }", 1),
+    ],
+    # PS1 RAM at physical 0 is readable; on ARM9 a null hitbox pointer (player
+    # before func_8003CD08 runs during the READY intro) faults. Stage 7 spawns
+    # water-wake visuals that call get_tile_attr_bottom(g_Player) on frame 2.
+    "main/collision/get_tile_attr_bottom.c": [
+        ("    u8* p = obj->unk68;\n", "    u8* p = obj->unk68;\n    if (p == 0) return 0;\n", 1),
+    ],
+    "main/collision/get_tile_attr_below.c": [
+        ("    u8* p = obj->unk68;\n", "    u8* p = obj->unk68;\n    if (p == 0) return 0;\n", 1),
+    ],
+    "main/collision/get_tile_attr_top.c": [
+        ("    u8* p = obj->unk68;\n", "    u8* p = obj->unk68;\n    if (p == 0) return 0;\n", 1),
+    ],
+    # PS1 low RAM at address 0x3C is readable; on ARM9 a null sound-group
+    # table entry faults when the attract demo stops an effect whose group was
+    # never loaded.  Treat missing group as no-op (no voices are owned).
+    "main/sound/stop_sound.c": [
+        ("    p = D_8009A770[arg0];\n", "    if (arg0 >= 8) return;\n    p = D_8009A770[arg0];\n    if (p == 0) return;\n", 1),
     ],
     "main/func_80024698.c": [
         ("u8 D_8009A3B8[96];",
@@ -320,11 +350,16 @@ def main():
         path, rel, extra = item
         obj = obj_root / (rel.replace("/", "__") + ".o")
         obj.parent.mkdir(parents=True, exist_ok=True)
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = hashlib.sha256(
+            path.read_bytes() + (b"-O3" if rel.startswith("main/") else b"-Os")
+        ).hexdigest()
         prev = cached.get(rel)
         if prev and prev.get("ok") and prev.get("sha256") == digest and obj.is_file():
             return {**prev, "reused": True}
-        cmd = [str(SDK / "arm-none-eabi-gcc"), *FLAGS, *extra,
+        # Core main-module code is hot in gameplay: build it -O3 while the
+        # overlays stay -Os to preserve their 128 KiB slot limits.
+        opt = ["-O3"] if rel.startswith("main/") else []
+        cmd = [str(SDK / "arm-none-eabi-gcc"), *FLAGS, *opt, *extra,
                "-I" + str(OUT / "include"), "-I" + str(REF / "include"),
                "-I" + str(OUT / "src"), "-c", str(path), "-o", str(obj)]
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
